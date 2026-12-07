@@ -17,10 +17,19 @@ const COMMUNITY_LINKS = [
     blurb: 'Trailers, showcases and community videos.' }
 ];
 
+const BATTLEFORGE_LINKS = [
+  { name: 'Discord', mark: 'D', color: '#5865f2', cta: 'Join the server', url: 'https://discord.gg/RsDJZqdWdf',
+    blurb: 'Find matches, talk strategy and hear about new releases first.' },
+  { name: 'Releases', mark: '⇩', color: '#d5a75f', cta: 'Open releases', url: 'https://github.com/STRHercules/Battleforge-Issues/releases',
+    blurb: 'Every Battleforge version, with its full notes and checksums.' },
+  { name: 'Report a bug', mark: '!', color: '#e0594f', cta: 'Open a report', url: 'https://github.com/STRHercules/Battleforge-Issues/issues/new?template=bug_report.yml',
+    blurb: 'Found a problem? Tell us what happened and which version you play.' }
+];
+
 function renderCommunityLinks() {
   const grid = $('#linkCards');
   grid.replaceChildren();
-  COMMUNITY_LINKS.forEach((link) => {
+  (isBattleforge() ? BATTLEFORGE_LINKS : COMMUNITY_LINKS).forEach((link) => {
     const card = gameEl('button', `link-card${link.url ? '' : ' is-soon'}`);
     card.type = 'button';
     card.style.setProperty('--brand', link.color);
@@ -63,7 +72,15 @@ function markdownInline(text) {
 }
 
 function markdownToHtml(source) {
-  const lines = source.replace(/\r\n/g, '\n').split('\n');
+  // Hard-wrapped text: an indented line continues the list item above it, and "> " lines continue the quote.
+  const lines = [];
+  const listItem = /^\s*([-*+]|\d+[.)])\s/;
+  for (const line of source.replace(/\r\n/g, '\n').split('\n')) {
+    const prev = lines.length ? lines[lines.length - 1] : '';
+    if (/^\s+\S/.test(line) && !listItem.test(line) && listItem.test(prev)) lines[lines.length - 1] = `${prev} ${line.trim()}`;
+    else if (/^>\s?\S/.test(line) && /^>\s?\S/.test(prev)) lines[lines.length - 1] = `${prev} ${line.replace(/^>\s?/, '')}`;
+    else lines.push(line);
+  }
   const out = [];
   let paragraph = [];
   let list = null;
@@ -137,6 +154,22 @@ function parsePatchNotes(markdown) {
         if (/^\d{4}-\d{2}-\d{2}$/.test(part)) entry.date = part;
         else if (part) entry.tag = part;
       });
+      // Battleforge style: an "*December 4, 2026 · Alpha*" line under the heading carries the date and tag.
+      const byline = entry.body.match(/^\*([^*\n]+)\*[ \t]*(\n|$)/);
+      if (byline) {
+        const [when, tag] = byline[1].split('·').map((part) => part.trim());
+        const date = new Date(`${when} 00:00`);
+        if (/^[A-Z][a-z]+ \d{1,2}, \d{4}$/.test(when) && !Number.isNaN(date.getTime())) {
+          entry.date ||= `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+          entry.tag ||= tag || '';
+          entry.body = entry.body.slice(byline[0].length);
+        }
+      }
+      entry.body = entry.body
+        .replace(/^>\s*\[!\w+\]\s*$/gm, '') // GitHub alert markers
+        .replace(/\[([^\]]+)\]\(#[^)]*\)/g, '$1') // in-page anchors have nowhere to go here
+        .replace(/\n-{3,}\s*$/, '')
+        .trim();
       return entry;
     });
 }
@@ -182,7 +215,7 @@ function renderPatchNotes() {
 
 async function refreshPatchNotes() {
   try {
-    notesView.entries = parsePatchNotes(await invokeTauri('fetch_patch_notes', { settings: appState.settings }));
+    notesView.entries = parsePatchNotes(await invokeTauri('fetch_patch_notes', { settings: feedSettings() }));
   } catch (error) {
     notesView.entries = [];
     showToast(String(error), 5200);
@@ -273,10 +306,11 @@ $('#storyBody').addEventListener('click', (event) => {
 });
 
 const NOTES_SEEN_KEY = 'esteriaNotesSeen';
+const notesSeenKey = () => (isBattleforge() ? 'battleforgeNotesSeen' : NOTES_SEEN_KEY);
 const noteKey = (entry) => `${entry.title}|${entry.date}`;
 const notesSeen = () => {
   try {
-    return localStorage.getItem(NOTES_SEEN_KEY) || '';
+    return localStorage.getItem(notesSeenKey()) || '';
   } catch {
     return '';
   }
@@ -286,7 +320,7 @@ function markNotesSeen() {
   const newest = notesView.entries[0];
   if (!newest) return;
   try {
-    localStorage.setItem(NOTES_SEEN_KEY, noteKey(newest));
+    localStorage.setItem(notesSeenKey(), noteKey(newest));
   } catch (error) {
     console.debug('Could not remember the last patch notes seen', error);
   }
@@ -327,7 +361,7 @@ function renderDevFeed() {
 // The development feed is the newest patch-note entries.
 async function refreshDevFeed() {
   try {
-    notesView.entries = parsePatchNotes((await invokeTauri('fetch_patch_notes', { settings: appState.settings })) || '');
+    notesView.entries = parsePatchNotes((await invokeTauri('fetch_patch_notes', { settings: feedSettings() })) || '');
   } catch (error) {
     console.debug('Could not load the development feed', error);
     return;

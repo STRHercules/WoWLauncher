@@ -538,7 +538,6 @@ textarea { font: inherit; }
 .game-tab img { filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
 
 /* Game account, images, pause button */
-.tab-glyph { font-size: 26px; line-height: 38px; }
 .pause-button { margin-top: 8px; width: 100%; }
 .game-account-auth, .game-account-manage { max-width: 760px; display: flex; flex-direction: column; gap: 6px; }
 .game-account-auth input, .game-account-forms input, .settings-dialog textarea { height: 38px; border: 1px solid #454c56; border-radius: 4px; background: #1b2026; color: #e6e9ed; padding: 0 10px; }
@@ -822,8 +821,6 @@ body:not(.mode-news) .news-card:nth-child(n+4) { display: none; }
 
 /* Communities */
 .game-tab { position: relative; }
-.tab-glyph { display: grid; place-items: center; width: 38px; height: 38px; font-size: 22px; color: #aeb6c0; }
-.game-tab.is-active .tab-glyph { color: var(--accent-strong); }
 .tab-badge { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #c0443b; color: #fff; font-size: 10px; font-weight: 800; line-height: 16px; text-align: center; }
 .tab-badge[hidden] { display: none; }
 .cm-page { padding: 0; height: 100%; }

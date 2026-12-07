@@ -29,6 +29,9 @@ const DEFAULT_SETTINGS = {
 
 const isBattleforge = () => appState.settings.activeGame === 'battleforge';
 const activeGameName = () => (isBattleforge() ? 'Battleforge' : 'Esteria');
+// Battleforge's news and patch notes are the PATCH_NOTES.md in its public release repo, kept current every release.
+const BATTLEFORGE_PATCH_NOTES = 'https://raw.githubusercontent.com/STRHercules/Battleforge-Issues/main/PATCH_NOTES.md';
+const feedSettings = () => (isBattleforge() ? { ...appState.settings, newsSource: '', patchNotesSource: BATTLEFORGE_PATCH_NOTES } : appState.settings);
 const gameChoice = () => (isBattleforge() ? 'battleforge' : appState.settings.channel === 'ptr' ? 'ptr' : 'live');
 
 function applyGameChrome() {
@@ -36,6 +39,9 @@ function applyGameChrome() {
   $('#gamePathLabel').textContent = `${activeGameName()} install folder`;
   $('#gameTabIcon').src = isBattleforge() ? './assets/battleforge-icon.png' : './assets/esteria-icon.png';
   $('#esteriaTabButton').setAttribute('aria-label', activeGameName());
+  $('#newsHeading').textContent = `Latest from ${activeGameName()}`;
+  for (const name of $$('.active-game-name')) name.textContent = activeGameName();
+  window.renderCommunityLinks?.();
   for (const item of $$('#allGamesMenu [data-game]')) {
     item.setAttribute('aria-checked', String(item.dataset.game === (isBattleforge() ? 'battleforge' : 'esteria')));
   }
@@ -331,7 +337,22 @@ function renderNews(items) {
 }
 
 async function refreshNews() {
-  if (!desktopAvailable() || !appState.settings.newsSource) return;
+  if (!desktopAvailable()) return;
+  if (isBattleforge()) {
+    await refreshDevFeed();
+    const releases = notesView.entries.length ? notesView.entries : [{ title: 'news', tag: 'Battleforge', body: 'Release news appears here with each Battleforge update.' }];
+    renderNews(releases.map((entry) => ({
+      title: `Battleforge ${entry.title}`,
+      category: entry.tag || 'Release',
+      publishedAt: entry.date && `${entry.date}T00:00:00`,
+      // The section headings ("Automatic updates · Camera") read well as a card summary.
+      summary: [...entry.body.matchAll(/^###\s+(.+)$/gm)].map((match) => match[1]).filter((name) => name !== 'Good to know').join(' · ')
+        || entry.body.split('\n').find((line) => /^[A-Za-z]/.test(line)) || '',
+      body: entry.body
+    })));
+    return;
+  }
+  if (!appState.settings.newsSource) return;
   try {
     const payload = await invokeTauri('fetch_news', { settings: appState.settings });
     const items = Array.isArray(payload) ? payload : payload?.items;
@@ -2061,6 +2082,7 @@ async function switchGame(game) {
   updatePlayState();
   setUpdateStatus(appState.settings.gamePath ? 'Checking install…' : 'Select install location');
   await verifyInstallation({ silent: true });
+  await refreshNews();
 }
 
 const allGamesButton = $('#allGamesButton');

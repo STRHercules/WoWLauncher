@@ -61,13 +61,13 @@
         <button class="game-tab is-active" id="esteriaTabButton" type="button" aria-label="Esteria" data-view="home">
           <img id="gameTabIcon" src="./assets/esteria-icon.png" alt="" />
         </button>
-        <button class="game-tab" id="armoryTabButton" type="button" aria-label="Armory" title="Armory" data-view="armory"><img src="./assets/tab-armory.png" alt="" /></button>
-        <button class="game-tab" id="databaseTabButton" type="button" aria-label="World Database" title="World Database" data-view="database"><img src="./assets/tab-database.png" alt="" /></button>
-        <button class="game-tab" id="accountTabButton" type="button" aria-label="Account" title="Account" data-view="account"><img src="./assets/tab-account.png" alt="" /></button>
-        <button class="game-tab" id="statsTabButton" type="button" aria-label="Stats" title="Stats" data-view="stats"><img src="./assets/tab-stats.png" alt="" /></button>
-        <button class="game-tab" id="communitiesTabButton" type="button" aria-label="Communities" title="Communities" data-view="communities"><span class="tab-glyph" aria-hidden="true">◎</span><span class="tab-badge" id="communitiesBadge" hidden></span></button>
-        <button class="game-tab" id="imagesTabButton" type="button" aria-label="Images" title="Images" data-view="images"><img src="./assets/tab-images.png" alt="" /></button>
-        <button class="game-tab" id="toolsTabButton" type="button" aria-label="Launcher Tools" title="Launcher Tools" data-view="tools"><img src="./assets/tab-tools.png" alt="" /></button>
+        <button class="game-tab wow-only" id="armoryTabButton" type="button" aria-label="Armory" title="Armory" data-view="armory"><img src="./assets/tab-armory.png" alt="" /></button>
+        <button class="game-tab wow-only" id="databaseTabButton" type="button" aria-label="World Database" title="World Database" data-view="database"><img src="./assets/tab-database.png" alt="" /></button>
+        <button class="game-tab wow-only" id="accountTabButton" type="button" aria-label="Account" title="Account" data-view="account"><img src="./assets/tab-account.png" alt="" /></button>
+        <button class="game-tab wow-only" id="statsTabButton" type="button" aria-label="Stats" title="Stats" data-view="stats"><img src="./assets/tab-stats.png" alt="" /></button>
+        <button class="game-tab wow-only" id="communitiesTabButton" type="button" aria-label="Communities" title="Communities" data-view="communities"><img src="./assets/tab-communities.png" alt="" /><span class="tab-badge" id="communitiesBadge" hidden></span></button>
+        <button class="game-tab wow-only" id="imagesTabButton" type="button" aria-label="Images" title="Images" data-view="images"><img src="./assets/tab-images.png" alt="" /></button>
+        <button class="game-tab wow-only" id="toolsTabButton" type="button" aria-label="Launcher Tools" title="Launcher Tools" data-view="tools"><img src="./assets/tab-tools.png" alt="" /></button>
       </nav>
 
       <div class="workspace">
@@ -143,7 +143,7 @@
 
           <section class="news-section" id="newsSection">
             <div class="section-heading">
-              <h2>Latest from Esteria</h2>
+              <h2 id="newsHeading">Latest from Esteria</h2>
               <button type="button" id="newsViewAllButton">View all</button>
             </div>
             <div class="news-grid" id="newsGrid">
@@ -484,7 +484,7 @@
             <div class="launcher-page-toolbar">
               <div>
                 <h2>Community</h2>
-                <p>Join the Esteria community: ask questions, find groups, share screenshots and follow the news.</p>
+                <p>Join the <span class="active-game-name">Esteria</span> community: ask questions, find groups, share screenshots and follow the news.</p>
               </div>
             </div>
             <div class="link-cards" id="linkCards"></div>
@@ -494,7 +494,7 @@
             <div class="launcher-page-toolbar">
               <div>
                 <h2>Patch Notes</h2>
-                <p>What changed in Esteria, newest first.</p>
+                <p>What changed in <span class="active-game-name">Esteria</span>, newest first.</p>
               </div>
               <button type="button" class="page-action" id="refreshPatchNotesButton">Refresh</button>
             </div>
