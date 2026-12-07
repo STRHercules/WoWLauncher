@@ -113,6 +113,40 @@ button { color: inherit; }
   cursor: pointer;
 }
 .grid-icon { font-size: 22px; color: #c2c8cf; line-height: 1; }
+.all-games { position: relative; display: flex; }
+.all-games-button[aria-expanded="true"] { background: #2a2f38; color: #e6e9ed; }
+.all-games-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 50;
+  min-width: 220px;
+  padding: 6px;
+  background: #1c2027;
+  border: 1px solid #2d323a;
+  border-radius: 6px;
+  box-shadow: 0 12px 28px rgba(0,0,0,.5);
+  display: grid;
+  gap: 2px;
+}
+.all-games-menu[hidden] { display: none; }
+.all-games-menu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #c9cfd6;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.all-games-menu button img { width: 36px; height: 36px; }
+.all-games-menu button:hover, .all-games-menu button:focus-visible { background: #262b33; color: #fff; }
+.all-games-menu button[aria-checked="true"] { box-shadow: inset 3px 0 0 var(--accent); color: #fff; }
 .game-tab {
   width: 74px;
   border: 0;
@@ -891,4 +925,5 @@ body:not(.mode-news) .news-card:nth-child(n+4) { display: none; }
 /* Battleforge as the active game: hide WoW-only controls, show its own title. */
 body.game-battleforge .wow-only { display: none !important; }
 body:not(.game-battleforge) .battleforge-only { display: none !important; }
-.game-title { font-size: 28px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #f0d79a; margin-bottom: 12px; }
+.game-crest { display: block; width: 150px; height: 150px; margin: 0 auto 6px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)); }
+.game-title { text-align: center; font-size: 28px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #f0d79a; margin-bottom: 12px; }

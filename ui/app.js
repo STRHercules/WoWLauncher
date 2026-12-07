@@ -34,6 +34,11 @@ const gameChoice = () => (isBattleforge() ? 'battleforge' : appState.settings.ch
 function applyGameChrome() {
   document.body.classList.toggle('game-battleforge', isBattleforge());
   $('#gamePathLabel').textContent = `${activeGameName()} install folder`;
+  $('#gameTabIcon').src = isBattleforge() ? './assets/battleforge-icon.png' : './assets/esteria-icon.png';
+  $('#esteriaTabButton').setAttribute('aria-label', activeGameName());
+  for (const item of $$('#allGamesMenu [data-game]')) {
+    item.setAttribute('aria-checked', String(item.dataset.game === (isBattleforge() ? 'battleforge' : 'esteria')));
+  }
 }
 
 const appState = {
@@ -2056,6 +2061,27 @@ async function switchGame(game) {
   updatePlayState();
   setUpdateStatus(appState.settings.gamePath ? 'Checking install…' : 'Select install location');
   await verifyInstallation({ silent: true });
+}
+
+const allGamesButton = $('#allGamesButton');
+const allGamesMenu = $('#allGamesMenu');
+function setAllGamesMenu(open) {
+  allGamesMenu.hidden = !open;
+  allGamesButton.setAttribute('aria-expanded', String(open));
+}
+allGamesButton.addEventListener('click', () => setAllGamesMenu(allGamesMenu.hidden));
+document.addEventListener('click', (event) => {
+  if (!allGamesMenu.hidden && !event.target.closest('.all-games')) setAllGamesMenu(false);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !allGamesMenu.hidden) { setAllGamesMenu(false); allGamesButton.focus(); }
+});
+for (const item of $$('#allGamesMenu [data-game]')) {
+  item.addEventListener('click', async () => {
+    setAllGamesMenu(false);
+    setLauncherView('home');
+    if ((item.dataset.game === 'battleforge') !== isBattleforge()) await switchGame(item.dataset.game);
+  });
 }
 
 versionSelect.addEventListener('change', async () => {

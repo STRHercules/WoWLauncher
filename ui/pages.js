@@ -338,7 +338,6 @@ async function refreshDevFeed() {
 
 $('#patchNotesNavButton').replaceWith($('#patchNotesNavButton').cloneNode(true));
 $('#patchNotesNavButton').addEventListener('click', () => openPatchNotes());
-$('#allGamesButton').addEventListener('click', () => $('#esteriaTabButton').click());
 $('#newsViewAllButton').addEventListener('click', () => document.querySelector('.primary-nav-item[data-nav="news"]').click());
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;

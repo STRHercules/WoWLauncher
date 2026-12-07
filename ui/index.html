@@ -48,12 +48,18 @@
 
     <section class="primary-shell">
       <nav class="game-strip" aria-label="Esteria applications">
-        <button class="all-games-button" id="allGamesButton" type="button" title="Esteria is the only game for now">
-          <span class="grid-icon" aria-hidden="true">⠿</span>
-          <span>All Games</span>
-        </button>
+        <div class="all-games">
+          <button class="all-games-button" id="allGamesButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="allGamesMenu">
+            <span class="grid-icon" aria-hidden="true">⠿</span>
+            <span>All Games</span>
+          </button>
+          <div class="all-games-menu" id="allGamesMenu" role="menu" hidden>
+            <button type="button" role="menuitemradio" data-game="esteria"><img src="./assets/esteria-icon.png" alt="" /><span>Esteria</span></button>
+            <button type="button" role="menuitemradio" data-game="battleforge"><img src="./assets/battleforge-icon.png" alt="" /><span>Battleforge</span></button>
+          </div>
+        </div>
         <button class="game-tab is-active" id="esteriaTabButton" type="button" aria-label="Esteria" data-view="home">
-          <img src="./assets/esteria-icon.png" alt="" />
+          <img id="gameTabIcon" src="./assets/esteria-icon.png" alt="" />
         </button>
         <button class="game-tab" id="armoryTabButton" type="button" aria-label="Armory" title="Armory" data-view="armory"><img src="./assets/tab-armory.png" alt="" /></button>
         <button class="game-tab" id="databaseTabButton" type="button" aria-label="World Database" title="World Database" data-view="database"><img src="./assets/tab-database.png" alt="" /></button>
@@ -68,6 +74,7 @@
         <aside class="game-sidebar">
           <div class="game-identity">
             <img class="game-logo wow-only" src="./assets/esteria-wordmark.png" alt="Esteria" />
+            <img class="game-crest battleforge-only" src="./assets/battleforge-icon.png" alt="" />
             <div class="game-title battleforge-only">Battleforge</div>
             <button class="realm-badge wow-only" id="realmStatus" type="button" title="Check realm status"><span class="status-dot"></span> <span id="realmStatusText">Checking realm…</span></button>
             <div class="realm-detail wow-only" id="realmDetail">Loading server status…</div>
