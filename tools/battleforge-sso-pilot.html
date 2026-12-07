@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battleforge unified sign-in lab</title>
+<style>
+body { background:#17191e; color:#e9e6de; font:16px system-ui,sans-serif; max-width:660px; padding:32px 24px; margin:auto }
+h1 { font-size:28px; margin-bottom:8px }
+section { border-top:1px solid #444; margin-top:24px; padding-top:16px }
+button, select, input { font:inherit; padding:8px 12px; border:1px solid #777; border-radius:4px; background:#242830; color:inherit }
+button { cursor:pointer; margin:4px 4px 4px 0 }
+button.primary { background:#9b6b32; color:#fff; border-color:#bb9256 }
+button:disabled { opacity:.55; cursor:wait }
+input { box-sizing:border-box; width:100%; margin-top:8px }
+code { overflow-wrap:anywhere }
+</style>
+<h1>Battleforge unified sign-in</h1>
+<p>Local test only. No real accounts, passwords or progress. The game window does not launch in this lab.</p>
+<section id="signIn">
+ <h2>1. Sign into the Launcher fixture</h2>
+ <label for="user">Disposable account</label>
+ <select id="user"><option value="new">New player</option><option value="veteran">Veteran with an existing profile</option><option value="other">Another player</option></select>
+ <button class="primary" id="login">Sign in</button>
+</section>
+<section id="game" hidden>
+ <h2>2. Play Battleforge</h2>
+ <p id="userStatus"></p>
+ <button class="primary" data-action="play">Play</button>
+ <button id="logout">Sign out</button>
+ <div id="choose" hidden>
+  <h3>Choose a Battleforge profile</h3>
+  <button data-action="create">Create a new profile</button>
+  <button data-action="link">Link an existing profile</button>
+  <label for="proof">Disposable Battleforge ownership proof</label>
+  <input id="proof" type="password" autocomplete="off">
+  <button id="fill" hidden>Use the veteran fixture proof</button>
+  <p id="before"></p>
+ </div>
+</section>
+<section aria-label="Test result"><p id="status" role="status">Sign in with a fixture above.</p></section>
+<script>
+const el = (id) => document.getElementById(id);
+let fixture;
+const show = (text) => { el('status').textContent = text; };
+async function post(path, body) {
+ const reply = await fetch(path, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+ const data = await reply.json();
+ if (!reply.ok) throw new Error(data.error.replaceAll('_',' '));
+ return data;
+}
+async function handle(button, fn) {
+ if ([...document.querySelectorAll('button')].some((b) => b.disabled)) return;
+ button.disabled = true;
+ try { await fn(); } catch (err) { show(err.message); } finally { button.disabled = false; }
+}
+el('login').onclick = (e) => handle(e.currentTarget, async () => {
+ fixture = await post('/login', { user:el('user').value, password:'pilot-only' });
+ el('userStatus').textContent = `Signed into the Launcher fixture as ${fixture.user}.`;
+ el('signIn').hidden = true;
+ el('game').hidden = false;
+ el('fill').hidden = !fixture.fixtureProof;
+ el('before').textContent = fixture.existingBattleforgeId
+  ? `Existing Battleforge ID: ${fixture.existingBattleforgeId}` : '';
+ show('Now click Play. No Battleforge password is needed for a new profile.');
+});
+el('fill').onclick = () => { el('proof').value = fixture.fixtureProof || ''; };
+el('logout').onclick = (e) => handle(e.currentTarget, async () => {
+ await post('/logout', {});
+ el('proof').value = '';
+ fixture = undefined;
+ el('game').hidden = true;
+ el('choose').hidden = true;
+ el('signIn').hidden = false;
+ show('Signed out of the Launcher fixture.');
+});
+for (const button of document.querySelectorAll('[data-action]')) {
+ button.onclick = () => handle(button, async () => {
+  const data = await post('/play', { action:button.dataset.action, proof:el('proof').value });
+  if (data.state === 'choose_profile') {
+   el('choose').hidden = false;
+   show('This Launcher account has no Battleforge profile yet.');
+   return;
+  }
+  el('proof').value = '';
+  el('choose').hidden = true;
+  show(`Battleforge accepted the Launcher sign-in as ${data.profile}. ID: ${data.battleforgeId}. Matches: ${data.matches}. Wins: ${data.wins}. Veteran reward: ${data.veteranReward ? 'retained' : 'not owned'}.`);
+ });
+}
+</script>
+</html>

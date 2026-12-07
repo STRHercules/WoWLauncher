@@ -23,6 +23,7 @@ use tokio::net::TcpStream;
 use tokio::time::timeout;
 use url::Url;
 
+mod battleforge;
 mod extras;
 mod torrent;
 
@@ -1127,7 +1128,20 @@ async fn copy_or_download_resumable<F>(
     source: DownloadSource,
     destination: &Path,
     expected_size: Option<u64>,
+    on_file_bytes: F,
+) -> Result<u64, String>
+where
+    F: FnMut(u64),
+{
+    copy_or_download(source, destination, expected_size, on_file_bytes, false).await
+}
+
+async fn copy_or_download<F>(
+    source: DownloadSource,
+    destination: &Path,
+    expected_size: Option<u64>,
     mut on_file_bytes: F,
+    isolated: bool,
 ) -> Result<u64, String>
 where
     F: FnMut(u64),
@@ -1140,6 +1154,9 @@ where
 
     match source {
         DownloadSource::Local(path) => {
+            if isolated && Some(tokio::fs::metadata(&path).await.map_err(|e| e.to_string())?.len()) != expected_size {
+                return Err(format!("Setup source has the wrong size: {}.", path.display()));
+            }
             tokio::fs::copy(&path, destination)
                 .await
                 .map_err(|error| format!("Could not copy {}: {error}", path.display()))?;
@@ -1173,9 +1190,13 @@ where
                 }
             }
 
-            let client = reqwest::Client::builder()
-                .connect_timeout(Duration::from_secs(30))
-                .build()
+            let mut builder = reqwest::Client::builder().connect_timeout(Duration::from_secs(30));
+            if isolated {
+                builder = builder
+                    .https_only(!battleforge::planetkai_release_url(&url))
+                    .redirect(reqwest::redirect::Policy::none());
+            }
+            let client = builder.build()
                 .map_err(|error| format!("Could not initialize downloader: {error}"))?;
             let mut request = client.get(url.clone());
             if resume_from > 0 {
@@ -1192,6 +1213,17 @@ where
             }
 
             let append = resume_from > 0 && status.as_u16() == 206;
+            if isolated && status.as_u16() == 206 {
+                let expected_range = expected_size
+                    .filter(|size| *size > resume_from)
+                    .map(|size| format!("bytes {resume_from}-{}/{size}", size - 1));
+                let actual_range = response.headers()
+                    .get(reqwest::header::CONTENT_RANGE)
+                    .and_then(|value| value.to_str().ok());
+                if !append || actual_range.is_none() || actual_range != expected_range.as_deref() {
+                    return Err(format!("CDN returned an invalid byte range for {url}."));
+                }
+            }
             if resume_from > 0 && !append {
                 resume_from = 0;
             }
@@ -1216,7 +1248,10 @@ where
             {
                 let bytes = next_chunk
                     .map_err(|error| format!("Download interrupted for {url}: {error}"))?;
-                if extras::PAUSED.load(Ordering::Relaxed) {
+                if isolated && expected_size.is_some_and(|size| file_bytes.saturating_add(bytes.len() as u64) > size) {
+                    return Err(format!("Download exceeded its expected size for {url}."));
+                }
+                if !isolated && extras::PAUSED.load(Ordering::Relaxed) {
                     let _ = output.flush().await;
                     return Err(extras::PAUSED_MESSAGE.to_string());
                 }
@@ -2965,6 +3000,10 @@ fn main() {
         })
         .on_window_event(handle_window_event)
         .invoke_handler(tauri::generate_handler![
+            battleforge::battleforge_offer,
+            battleforge::battleforge_installed,
+            battleforge::install_battleforge,
+            battleforge::play_battleforge,
             get_settings,
             save_settings,
             detect_game_path,
