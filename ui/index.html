@@ -567,6 +567,10 @@
       </form>
       <p class="auth-shared-note">One account for the launcher and World of Warcraft: Esteria.</p>
       <button class="text-button auth-settings" id="authSettingsButton" type="button">Connection settings</button>
+      <div class="auth-battleforge" id="authBattleforge" hidden>
+        <button class="dialog-secondary field-button" id="authBattleforgeButton" type="button">Open Battleforge</button>
+        <p>Battleforge does not require an Esteria account.</p>
+      </div>
     </section>
   </main>
 
@@ -802,10 +806,26 @@
     </section>
   </div>
 
+  <dialog class="settings-dialog" id="gameLibraryDialog" aria-labelledby="gameLibraryTitle">
+    <div class="dialog-header"><h2 id="gameLibraryTitle">All Games</h2></div>
+    <div class="dialog-body">
+      <button class="field-button" id="gameLibraryEsteria" type="button">Open Esteria</button>
+      <h3>Battleforge</h3>
+      <p>Warcraft-inspired tactical auto-battler. The Windows installer includes Classic and Esteria game data.</p>
+      <p id="battleforgeDownloadStatus" role="status"></p>
+      <progress id="battleforgeDownloadProgress" aria-label="Battleforge setup download" hidden></progress>
+    </div>
+    <div class="dialog-actions">
+      <button class="dialog-primary" id="battleforgeDownloadButton" type="button" hidden>Install</button>
+      <form method="dialog"><button class="dialog-secondary">Close</button></form>
+    </div>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="./app.js"></script>
   <script src="./game.js"></script>
     <script src="./stats.js"></script>
     <script src="./pages.js"></script>
+    <script src="./battleforge.js"></script>
 </body>
 </html>

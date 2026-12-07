@@ -1580,6 +1580,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "url",
+ "winreg",
  "wow-mpq",
  "zip 2.4.2",
 ]

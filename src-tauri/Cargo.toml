@@ -29,9 +29,13 @@ image-blp = "1.2.0"
 wow-mpq = "0.7.0"
 image = { version = "0.24", default-features = false, features = ["png"] }
 
+[target.'cfg(windows)'.dependencies]
+winreg = "=0.56.0"
+
 [dev-dependencies]
 tempfile = "3"
 
 [features]
+battleforge-player = []
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]

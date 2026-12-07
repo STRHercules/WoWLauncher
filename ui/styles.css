@@ -311,6 +311,10 @@ button { color: inherit; }
 .settings-backdrop[hidden] { display: none; }
 .settings-dialog { width: min(620px, calc(100vw - 40px)); max-height: calc(100vh - 40px); overflow-y: auto; border: 1px solid #3b424b; border-radius: 4px; background: #20242b; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
 .dialog-header { height: 50px; display: flex; align-items: center; justify-content: space-between; padding: 0 17px; border-bottom: 1px solid #343a43; }
+#gameLibraryDialog { margin: auto; padding: 0; color: inherit; }
+#gameLibraryDialog::backdrop { background: rgba(7,9,12,.68); }
+#battleforgeDownloadProgress { width: 100%; margin-top: 10px; }
+#battleforgeDownloadStatus { color: #bec5cd; overflow-wrap: anywhere; }
 .dialog-header h2 { font-size: 15px; margin: 0; }
 .dialog-header button { border: 0; background: transparent; color: #9fa7b1; font-size: 22px; cursor: pointer; }
 .dialog-body { padding: 18px; }
@@ -728,6 +732,8 @@ body:not(.mode-news) .news-card:nth-child(n+4) { display: none; }
 .auth-submit:disabled { opacity: .65; cursor: wait; }
 .auth-content .auth-shared-note { margin: 20px 0 12px; font-size: 12px; }
 .auth-settings { color: #b8c1cc; }
+.auth-battleforge { border-top: 1px solid #343a43; margin-top: 16px; padding-top: 16px; }
+.auth-battleforge p { margin: 8px 0 0; color: #aeb6c0; font-size: 12px; }
 
 /* Profile and presence belong alongside the existing character and security tools. */
 .account-profile { max-width: 1040px; margin: 24px 0 32px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--panel); }
