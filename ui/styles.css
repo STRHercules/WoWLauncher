@@ -887,3 +887,8 @@ body:not(.mode-news) .news-card:nth-child(n+4) { display: none; }
 .cm-channel-row span { flex: 1; font-weight: 700; }
 .cm-channel-row small { color: #848e9a; }
 @media (max-width: 1250px) { .cm-layout { grid-template-columns: 210px minmax(0, 1fr); } .cm-members { display: none; } }
+
+/* Battleforge as the active game: hide WoW-only controls, show its own title. */
+body.game-battleforge .wow-only { display: none !important; }
+body:not(.game-battleforge) .battleforge-only { display: none !important; }
+.game-title { font-size: 28px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #f0d79a; margin-bottom: 12px; }

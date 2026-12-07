@@ -23,8 +23,18 @@ const DEFAULT_SETTINGS = {
   cleanWdb: true,
   clearCache: true,
   closeAction: 'ask',
-  playAction: 'ask'
+  playAction: 'ask',
+  activeGame: 'esteria'
 };
+
+const isBattleforge = () => appState.settings.activeGame === 'battleforge';
+const activeGameName = () => (isBattleforge() ? 'Battleforge' : 'Esteria');
+const gameChoice = () => (isBattleforge() ? 'battleforge' : appState.settings.channel === 'ptr' ? 'ptr' : 'live');
+
+function applyGameChrome() {
+  document.body.classList.toggle('game-battleforge', isBattleforge());
+  $('#gamePathLabel').textContent = `${activeGameName()} install folder`;
+}
 
 const appState = {
   settings: { ...DEFAULT_SETTINGS },
@@ -1466,11 +1476,22 @@ async function chooseCloseAction(action) {
 async function startGame(action) {
   if (!appState.authenticated) return syncAccountGate();
   try {
+    // Battleforge signs in as this launcher account with a one-time ticket; without one, the
+    // player signs in inside the game instead.
+    let ticket = null;
+    if (isBattleforge()) {
+      ticket = await accountRequest('/api/v2/account/battleforge-ticket', { method: 'POST', body: {} })
+        .then((reply) => reply?.ticket || null)
+        .catch((error) => {
+          console.warn('Battleforge sign-in ticket unavailable', error);
+          return null;
+        });
+    }
     if (action === 'minimize' || action === 'tray') await invokeTauri('apply_play_action', { action });
-    const result = await invokeTauri('launch_game', { settings: appState.settings });
+    const result = await invokeTauri('launch_game', { settings: appState.settings, ticket });
     appState.gameRunning = true;
     await syncDiscord();
-    showToast(result === null ? 'Desktop launch hook is ready.' : 'Esteria has closed.');
+    showToast(result === null ? 'Desktop launch hook is ready.' : `${activeGameName()} has closed.`);
   } catch (error) {
     await invokeTauri('show_main_window').catch(console.warn);
     showToast(String(error), 5200);
@@ -1901,7 +1922,8 @@ function channelizedManifestSource(source, channel) {
 
 function populateSettingsForm() {
   pathInput.value = appState.settings.gamePath || '';
-  versionSelect.value = appState.settings.channel === 'ptr' ? 'ptr' : 'live';
+  versionSelect.value = gameChoice();
+  applyGameChrome();
   manifestInput.value = appState.settings.manifestSource || '';
   addonCatalogInput.value = appState.settings.addonCatalogSource || '';
   newsSourceInput.value = appState.settings.newsSource || '';
@@ -2019,9 +2041,36 @@ $('#clearWdbButton').addEventListener('click', async () => {
   }
 });
 
+async function switchGame(game) {
+  appState.verification = null;
+  appState.needsRepair = false;
+  appState.clientInstalled = false;
+  setUpdateStatus(`Switching to ${game === 'battleforge' ? 'Battleforge' : 'Esteria'}…`);
+  updatePlayState();
+  try {
+    appState.settings = { ...DEFAULT_SETTINGS, ...(await invokeTauri('switch_game', { game })) };
+  } catch (error) {
+    showToast(String(error), 5200);
+  }
+  populateSettingsForm();
+  updatePlayState();
+  setUpdateStatus(appState.settings.gamePath ? 'Checking install…' : 'Select install location');
+  await verifyInstallation({ silent: true });
+}
+
 versionSelect.addEventListener('change', async () => {
+  const requested = versionSelect.value;
+  const wantsBattleforge = requested === 'battleforge';
+  if (wantsBattleforge !== isBattleforge()) {
+    await switchGame(wantsBattleforge ? 'battleforge' : 'esteria');
+    if (wantsBattleforge) return;
+    versionSelect.value = requested;
+  }
   const nextChannel = versionSelect.value === 'ptr' ? 'ptr' : 'live';
-  if (nextChannel === appState.settings.channel) return;
+  if (isBattleforge() || nextChannel === appState.settings.channel) {
+    versionSelect.value = gameChoice();
+    return;
+  }
 
   const nextManifestSource = channelizedManifestSource(appState.settings.manifestSource, nextChannel);
   if (nextManifestSource === appState.settings.manifestSource && !appState.settings.manifestSource.includes('{channel}')) {
@@ -2069,7 +2118,9 @@ $('#saveSettingsButton').addEventListener('click', async () => {
 
   const nextSettings = {
     gamePath: pathInput.value.trim(),
-    channel: versionSelect.value === 'ptr' ? 'ptr' : 'live',
+    channel: isBattleforge() ? appState.settings.channel : versionSelect.value === 'ptr' ? 'ptr' : 'live',
+    activeGame: appState.settings.activeGame,
+    otherGame: appState.settings.otherGame,
     manifestSource: manifestInput.value.trim(),
     addonCatalogSource: addonCatalogInput.value.trim(),
     newsSource: newsSourceInput.value.trim(),
@@ -2201,7 +2252,7 @@ async function verifyInstallation({ silent = false } = {}) {
 }
 
 async function installRequiredAddons({ silent = false } = {}) {
-  if (!appState.settings.addonCatalogSource || !appState.clientInstalled) return [];
+  if (isBattleforge() || !appState.settings.addonCatalogSource || !appState.clientInstalled) return [];
   try {
     const installed = await invokeTauri('install_required_addons', { settings: appState.settings });
     if (!silent && installed?.length) {
@@ -2215,7 +2266,7 @@ async function installRequiredAddons({ silent = false } = {}) {
 }
 
 async function autoUpdateManagedAddons({ silent = false } = {}) {
-  if (!appState.settings.autoUpdateAddons || !appState.settings.addonCatalogSource || !appState.clientInstalled) return [];
+  if (isBattleforge() || !appState.settings.autoUpdateAddons || !appState.settings.addonCatalogSource || !appState.clientInstalled) return [];
   try {
     const updated = await invokeTauri('update_managed_addons', { settings: appState.settings });
     if (!silent && updated?.length) {
@@ -2896,7 +2947,7 @@ async function initializeDesktopState() {
     appState.settings = { ...DEFAULT_SETTINGS, ...(settings || {}) };
     appState.runtimeInfo = runtimeInfo;
 
-    if (!appState.settings.gamePath) {
+    if (!appState.settings.gamePath && !isBattleforge()) {
       const detected = runtimeInfo?.detectedGamePath || await invokeTauri('detect_game_path');
       if (detected) {
         appState.settings.gamePath = detected;

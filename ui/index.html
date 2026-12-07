@@ -67,13 +67,14 @@
       <div class="workspace">
         <aside class="game-sidebar">
           <div class="game-identity">
-            <img class="game-logo" src="./assets/esteria-wordmark.png" alt="Esteria" />
-            <button class="realm-badge" id="realmStatus" type="button" title="Check realm status"><span class="status-dot"></span> <span id="realmStatusText">Checking realm…</span></button>
-            <div class="realm-detail" id="realmDetail">Loading server status…</div>
+            <img class="game-logo wow-only" src="./assets/esteria-wordmark.png" alt="Esteria" />
+            <div class="game-title battleforge-only">Battleforge</div>
+            <button class="realm-badge wow-only" id="realmStatus" type="button" title="Check realm status"><span class="status-dot"></span> <span id="realmStatusText">Checking realm…</span></button>
+            <div class="realm-detail wow-only" id="realmDetail">Loading server status…</div>
           </div>
 
           <nav class="game-links" aria-label="Game links">
-            <button type="button" id="addonsNavButton">
+            <button type="button" id="addonsNavButton" class="wow-only">
               <span class="link-icon">◇</span><span>Add-ons</span>
             </button>
             <button type="button" id="linksNavButton">
@@ -101,6 +102,7 @@
           <select class="version-select" id="versionSelect">
             <option value="live">Esteria Live · 3.3.5a</option>
             <option value="ptr">Esteria PTR · 3.3.5a</option>
+            <option value="battleforge">Battleforge · Auto-battler</option>
           </select>
 
           <div class="launcher-update-banner" id="launcherUpdateBanner" hidden>
@@ -619,16 +621,16 @@
         <button id="closeSettingsButton" type="button" aria-label="Close settings">×</button>
       </div>
       <div class="dialog-body">
-        <label for="gamePathInput">Esteria install folder</label>
+        <label for="gamePathInput" id="gamePathLabel">Esteria install folder</label>
         <div class="path-row">
           <input id="gamePathInput" type="text" placeholder="C:\Games\Esteria" spellcheck="false" />
           <button class="field-button" id="browseGameButton" type="button">Browse</button>
-          <button class="field-button" id="detectGameButton" type="button">Detect</button>
+          <button class="field-button wow-only" id="detectGameButton" type="button">Detect</button>
         </div>
         <p>This folder may be empty. The launcher can build a complete Esteria client here from your CDN.</p>
         <div class="maintenance-actions">
           <button class="field-button" id="openGameFolderButton" type="button">Open folder</button>
-          <button class="field-button" id="clearWdbButton" type="button">Clear WDB</button>
+          <button class="field-button wow-only" id="clearWdbButton" type="button">Clear WDB</button>
         </div>
 
         <label for="manifestSourceInput">Client manifest</label>
@@ -656,9 +658,9 @@
         <input id="gameApiInput" type="text" placeholder="http://planetkai.hopto.org:8095" spellcheck="false" />
         <p>Address of the server's mod-launcher-api: game account creation, character management, and in-game presence.</p>
 
-        <label for="clientSourceInput">Client download link (optional)</label>
-        <input id="clientSourceInput" type="text" placeholder="https://example.com/client.zip, client.torrent or magnet:?xt=..." spellcheck="false" />
-        <p>Leave blank to use the CDN. HTTP(S) .zip links, .torrent links and magnet links download inside the launcher, with pause and resume. Torrents must contain the client files or a single client ZIP. Once installed, the CDN checks for updates. Torrent sharing stops when paused or finished.</p>
+        <label for="clientSourceInput" class="wow-only">Client download link (optional)</label>
+        <input id="clientSourceInput" class="wow-only" type="text" placeholder="https://example.com/client.zip, client.torrent or magnet:?xt=..." spellcheck="false" />
+        <p class="wow-only">Leave blank to use the CDN. HTTP(S) .zip links, .torrent links and magnet links download inside the launcher, with pause and resume. Torrents must contain the client files or a single client ZIP. Once installed, the CDN checks for updates. Torrent sharing stops when paused or finished.</p>
 
         <label for="armorySourceInput">Armory snapshot</label>
         <input id="armorySourceInput" type="text" placeholder="https://cdn.example.com/api/v2/armory/characters.json" spellcheck="false" />

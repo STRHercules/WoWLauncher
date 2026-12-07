@@ -46,6 +46,11 @@ const DEFAULT_ACCOUNT_API: &str = "http://planetkai.hopto.org:7384";
 const DEFAULT_GAME_API: &str = "http://planetkai.hopto.org:8095";
 const DEFAULT_REALM_HOST: &str = "planetkai.hopto.org";
 const DEFAULT_REALM_PORT: u16 = 3724;
+const DEFAULT_BATTLEFORGE_MANIFEST_URL: &str = "http://planetkai.hopto.org:7384/api/v2/client/battleforge/manifest.json";
+const ESTERIA_EXE: &str = "Wow.exe";
+const BATTLEFORGE_EXE: &str = "battleforge-app.exe";
+/// Battleforge signs in as the launcher's player with a one-time ticket passed in this variable.
+const BATTLEFORGE_TICKET_VAR: &str = "BATTLEFORGE_LAUNCHER_TICKET";
 const DOWNLOAD_STALL_SECS: u64 = 60;
 const PARALLEL_FILE_LIMIT: u64 = 64 * 1024 * 1024;
 const PARALLEL_DOWNLOADS: usize = 4;
@@ -107,6 +112,77 @@ struct LauncherSettings {
     /// "ask", "minimize", "tray", or "keep" — what to do with the launcher when the game starts.
     #[serde(default = "default_play_action")]
     play_action: String,
+    /// "esteria" or "battleforge": the game whose install fields above are in use.
+    #[serde(default = "default_active_game")]
+    active_game: String,
+    /// The other game's install fields, swapped in by `switch_game`.
+    #[serde(default)]
+    other_game: GameProfile,
+}
+
+/// One game's install fields while that game is not the active one.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GameProfile {
+    #[serde(default)]
+    game_path: String,
+    #[serde(default = "default_channel")]
+    channel: String,
+    #[serde(default)]
+    manifest_source: String,
+    #[serde(default)]
+    client_source: String,
+}
+
+impl Default for GameProfile {
+    /// Esteria is active by default, so the stored profile starts as Battleforge's.
+    fn default() -> Self {
+        Self {
+            game_path: String::new(),
+            channel: default_channel(),
+            manifest_source: DEFAULT_BATTLEFORGE_MANIFEST_URL.to_string(),
+            client_source: String::new(),
+        }
+    }
+}
+
+fn default_active_game() -> String {
+    "esteria".to_string()
+}
+
+fn is_battleforge(settings: &LauncherSettings) -> bool {
+    settings.active_game == "battleforge"
+}
+
+fn game_executable_name(settings: &LauncherSettings) -> &'static str {
+    if is_battleforge(settings) {
+        BATTLEFORGE_EXE
+    } else {
+        ESTERIA_EXE
+    }
+}
+
+/// Makes `game` the active one, exchanging its stored install fields with the current ones.
+fn switch_active_game(settings: &mut LauncherSettings, game: &str) -> Result<(), String> {
+    if game != "esteria" && game != "battleforge" {
+        return Err("Unknown game.".to_string());
+    }
+    if settings.active_game == game {
+        return Ok(());
+    }
+    let current = GameProfile {
+        game_path: std::mem::take(&mut settings.game_path),
+        channel: std::mem::take(&mut settings.channel),
+        manifest_source: std::mem::take(&mut settings.manifest_source),
+        client_source: std::mem::take(&mut settings.client_source),
+    };
+    let next = std::mem::replace(&mut settings.other_game, current);
+    settings.game_path = next.game_path;
+    settings.channel = next.channel;
+    settings.manifest_source = next.manifest_source;
+    settings.client_source = next.client_source;
+    settings.active_game = game.to_string();
+    Ok(())
 }
 
 impl Default for LauncherSettings {
@@ -137,6 +213,8 @@ impl Default for LauncherSettings {
             minimize_on_play: true,
             close_action: default_close_action(),
             play_action: default_play_action(),
+            active_game: default_active_game(),
+            other_game: GameProfile::default(),
         }
     }
 }
@@ -762,7 +840,7 @@ fn game_root_from_settings(settings: &LauncherSettings, create: bool) -> Result<
 }
 
 fn game_executable_from_settings(settings: &LauncherSettings) -> Result<PathBuf, String> {
-    Ok(game_root_from_settings(settings, false)?.join("Wow.exe"))
+    Ok(game_root_from_settings(settings, false)?.join(game_executable_name(settings)))
 }
 
 fn likely_game_candidates() -> Vec<PathBuf> {
@@ -1738,8 +1816,7 @@ fn update_config_wtf(settings: &LauncherSettings) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
-fn is_game_running() -> bool {
+fn process_running(image: &str) -> bool {
     if !cfg!(target_os = "windows") {
         return false;
     }
@@ -1750,11 +1827,20 @@ fn is_game_running() -> bool {
         command.creation_flags(0x08000000); // Keep the periodic presence check from opening a console.
     }
     command
-        .args(["/FI", "IMAGENAME eq Wow.exe", "/FO", "CSV", "/NH"])
+        .args(["/FI", &format!("IMAGENAME eq {image}"), "/FO", "CSV", "/NH"])
         .output()
         .ok()
-        .map(|output| String::from_utf8_lossy(&output.stdout).to_ascii_lowercase().contains("wow.exe"))
+        .map(|output| {
+            String::from_utf8_lossy(&output.stdout)
+                .to_ascii_lowercase()
+                .contains(&image.to_ascii_lowercase())
+        })
         .unwrap_or(false)
+}
+
+#[tauri::command]
+fn is_game_running() -> bool {
+    process_running(ESTERIA_EXE) || process_running(BATTLEFORGE_EXE)
 }
 
 #[tauri::command]
@@ -1765,6 +1851,9 @@ fn get_settings() -> LauncherSettings {
 #[tauri::command]
 fn save_settings(mut settings: LauncherSettings) -> Result<LauncherSettings, String> {
     settings.settings_version = 7;
+    if settings.active_game != "battleforge" {
+        settings.active_game = default_active_game();
+    }
     settings.channel = settings.channel.trim().to_ascii_lowercase();
     if settings.channel != "live" && settings.channel != "ptr" {
         return Err("Game channel must be either live or ptr.".to_string());
@@ -1778,6 +1867,14 @@ fn save_settings(mut settings: LauncherSettings) -> Result<LauncherSettings, Str
     if settings.realm_port == 0 {
         return Err("Realm port must be between 1 and 65535.".to_string());
     }
+    save_settings_to_disk(&settings)?;
+    Ok(settings)
+}
+
+#[tauri::command]
+fn switch_game(game: String) -> Result<LauncherSettings, String> {
+    let mut settings = load_settings_from_disk();
+    switch_active_game(&mut settings, &game)?;
     save_settings_to_disk(&settings)?;
     Ok(settings)
 }
@@ -1808,30 +1905,44 @@ fn clear_cache_before_launch(root: &Path, enabled: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn launch_game(app: tauri::AppHandle, settings: LauncherSettings) -> Result<(), String> {
+fn launch_game(
+    app: tauri::AppHandle,
+    settings: LauncherSettings,
+    ticket: Option<String>,
+) -> Result<(), String> {
     let _operation = bootstrap::INSTALL_LOCK.try_lock().map_err(|_| "An install operation is running.".to_string())?;
+    let battleforge = is_battleforge(&settings);
+    let name = if battleforge { "Battleforge" } else { "Esteria" };
     let executable = game_executable_from_settings(&settings)?;
     if !executable.is_file() {
-        return Err("Esteria is not installed yet. Run Install/Update first.".to_string());
+        return Err(format!("{name} is not installed yet. Run Install/Update first."));
     }
-    if is_game_running() {
-        return Err("World of Warcraft is already running.".to_string());
+    if process_running(game_executable_name(&settings)) {
+        return Err(format!("{name} is already running."));
     }
 
-    update_config_wtf(&settings)?;
     let root = executable
         .parent()
         .ok_or_else(|| "Could not determine the game directory.".to_string())?
         .to_path_buf();
-    if settings.clean_wdb {
-        let _ = fs::remove_dir_all(root.join("WDB"));
+    let mut command = Command::new(&executable);
+    command.current_dir(&root);
+    if battleforge {
+        // Battleforge keeps its own settings; it only receives the sign-in ticket, if any.
+        if let Some(ticket) = ticket.filter(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_alphanumeric())) {
+            command.env(BATTLEFORGE_TICKET_VAR, ticket);
+        }
+    } else {
+        update_config_wtf(&settings)?;
+        if settings.clean_wdb {
+            let _ = fs::remove_dir_all(root.join("WDB"));
+        }
+        clear_cache_before_launch(&root, settings.clear_cache)?;
     }
-    clear_cache_before_launch(&root, settings.clear_cache)?;
 
-    let mut child = Command::new(&executable)
-        .current_dir(&root)
+    let mut child = command
         .spawn()
-        .map_err(|error| format!("Could not launch Esteria: {error}"))?;
+        .map_err(|error| format!("Could not launch {name}: {error}"))?;
 
     if settings.minimize_on_play {
         if let Some(window) = app.get_webview_window("main") {
@@ -1860,7 +1971,7 @@ async fn verify_installation(
     settings: LauncherSettings,
 ) -> Result<VerificationResult, String> {
     let root = game_root_from_settings(&settings, true)?;
-    let client_installed = root.join("Wow.exe").is_file();
+    let client_installed = root.join(game_executable_name(&settings)).is_file();
     if settings.manifest_source.trim().is_empty() {
         return Ok(VerificationResult {
             manifest_version: None,
@@ -1971,7 +2082,7 @@ async fn verify_installation(
         corrupt_files: corrupt,
         up_to_date: missing == 0 && corrupt == 0,
         manifest_configured: true,
-        client_installed: root.join("Wow.exe").is_file(),
+        client_installed: root.join(game_executable_name(&settings)).is_file(),
         install_root: root.to_string_lossy().to_string(),
         issues,
     })
@@ -2252,7 +2363,7 @@ async fn repair_installation(
         repaired_files: repaired,
         skipped_files: skipped,
         total_files: total,
-        client_installed: root.join("Wow.exe").is_file(),
+        client_installed: root.join(game_executable_name(&settings)).is_file(),
     })
 }
 
@@ -3028,6 +3139,7 @@ fn main() {
             open_external_url,
             fetch_patch_notes,
             check_launcher_update,
+            switch_game,
             install_launcher_update,
             runtime_info
         ])
@@ -3040,6 +3152,30 @@ mod tests {
     use super::*;
     use std::io::Write;
     use tempfile::tempdir;
+
+    #[test]
+    fn switching_games_swaps_install_fields_and_back() {
+        let mut settings: LauncherSettings = serde_json::from_str(r#"{"gamePath":"C:\\Esteria","channel":"ptr","clientSource":"magnet:?x"}"#).unwrap();
+        assert_eq!(game_executable_name(&settings), "Wow.exe");
+        assert_eq!(settings.other_game.manifest_source, DEFAULT_BATTLEFORGE_MANIFEST_URL);
+        let esteria_manifest = settings.manifest_source.clone();
+
+        switch_active_game(&mut settings, "battleforge").unwrap();
+        assert_eq!(game_executable_name(&settings), "battleforge-app.exe");
+        assert_eq!(settings.game_path, "");
+        assert_eq!(settings.channel, "live");
+        assert_eq!(settings.manifest_source, DEFAULT_BATTLEFORGE_MANIFEST_URL);
+        assert_eq!(settings.client_source, "");
+        settings.game_path = "D:\\Battleforge".to_string();
+
+        let json = serde_json::to_string(&settings).unwrap();
+        let mut settings: LauncherSettings = serde_json::from_str(&json).unwrap();
+        switch_active_game(&mut settings, "esteria").unwrap();
+        assert_eq!((settings.game_path.as_str(), settings.channel.as_str()), ("C:\\Esteria", "ptr"));
+        assert_eq!((settings.manifest_source.as_str(), settings.client_source.as_str()), (esteria_manifest.as_str(), "magnet:?x"));
+        assert_eq!(settings.other_game.game_path, "D:\\Battleforge");
+        assert!(switch_active_game(&mut settings, "wow").is_err());
+    }
 
     #[test]
     fn clear_cache_defaults_on_and_preserves_saved_choice() {

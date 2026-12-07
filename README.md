@@ -57,6 +57,7 @@ Built with **Tauri 2** (Rust), plain HTML/CSS/JavaScript, and a small **AzerothC
 
 - **Play / Install / Update:** the big button changes with your install state. *Install* downloads the whole client into an empty folder, *Update* repairs or updates an existing one, *Play* appears when every managed file is verified.
 - **Channel and realm:** pick Live or PTR under *Game version*. The sidebar shows whether the realm is online and which build is live.
+- **Battleforge:** pick *Battleforge · Auto-battler* under *Game version* to install, update and play Battleforge in its own folder. Play signs you in to Battleforge as your Esteria account. Switch back to Live or PTR to return to Esteria. Server setup is in [docs/cdn-administration.md](docs/cdn-administration.md#battleforge).
 - **Update marquee:** the banner at the top cycles through the newest stories. **Read story** opens the story inside the launcher.
 - **Latest from Esteria:** the newest three stories as cards; click one to read it. **View all** opens the News tab with every story.
 - **Development feed:** the newest patch-note entries. Click one to jump to it on the Patch Notes page.
