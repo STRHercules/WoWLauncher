@@ -589,7 +589,8 @@ async function syncDiscord() {
   if (discordUpdating) return;
   const settings = appState.settings;
   const character = appState.gamePresence;
-  const wanted = settings.discordPresence && settings.discordClientId && appState.gameRunning;
+  // Battleforge publishes its own Discord activity; an Esteria one here would sit on top of it.
+  const wanted = settings.discordPresence && settings.discordClientId && appState.gameRunning && !isBattleforge();
   const details = wanted ? (character ? `Level ${character.level} ${character.race}` : 'Playing Esteria') : '';
   const state = wanted ? (character?.zone || 'In the client') : '';
   if (!wanted && !discordSince) return;
