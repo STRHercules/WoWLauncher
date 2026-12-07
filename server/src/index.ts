@@ -76,9 +76,11 @@ const requireChannelDir = async (channel: string): Promise<string | null> => {
 	if (!dir || !(await fs.pathExists(dir))) return null;
 	const stat = await fs.stat(dir);
 	if (!stat.isDirectory()) return null;
-	// A channel without Wow.exe is an empty or half-staged tree. Publishing a manifest
-	// for it would advertise a client the launcher can never start.
-	if (!(await fs.pathExists(path.join(dir, 'Wow.exe')))) return null;
+	// A channel without a game executable (Wow.exe, or Battleforge's) is an empty or
+	// half-staged tree. Publishing a manifest for it would advertise a client the launcher
+	// can never start.
+	const executables = ['Wow.exe', 'battleforge-app.exe'];
+	if (!(await Promise.all(executables.map(name => fs.pathExists(path.join(dir, name))))).some(Boolean)) return null;
 	return dir;
 };
 

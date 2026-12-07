@@ -6,6 +6,7 @@
   "scripts": {
     "test:admin": "tsx --test test/admin.test.ts test/admin-console.test.ts",
     "test:communities": "tsx --test test/communities.test.ts",
+    "test:battleforge": "tsx --test test/battleforge-tickets.test.ts",
     "check": "tsc --noEmit --incremental false",
     "dev": "tsx src/index.ts",
     "selftest:social": "tsx src/social/selftest.ts",

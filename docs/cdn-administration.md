@@ -54,6 +54,19 @@ Players download volumes concurrently into `.launcher/bootstrap`, resume partial
 
 **Game settings → Start fresh…** shows the saved install folder and requires typing `WIPE`. It permanently removes every file in that folder, including addons, screenshots, game settings and cached downloads, and starts the initial installation again. The backend rejects system/profile roots, linked install roots, running games, concurrent installations and a folder containing the current launcher executable. Keep the launcher and game client in separate folders to use this action.
 
+## Battleforge
+
+Players pick **Battleforge · Auto-battler** under *Game version*. Battleforge then has its own install folder and manifest; switching back restores the Esteria folder, channel and download link. Add-ons, realm status and WoW cache options are hidden while Battleforge is selected.
+
+**Downloads.** Battleforge is an ordinary client channel. Add it to `CLIENT_CHANNELS` (for example `live,ptr,battleforge`) and place a complete, freshly installed Battleforge folder (with `battleforge-app.exe` at its root and its `AssetPacks`) in `<CLIENT_ROOT_DIR>/battleforge`. The service builds `/api/v2/client/battleforge/manifest.json`, which the launcher uses by default. Don't configure a bootstrap archive for this channel; those expect `Wow.exe`.
+
+**Sign-in.** At Play, the launcher asks `POST /api/v2/account/battleforge-ticket` for a one-time ticket (two minutes) and starts the game with it in `BATTLEFORGE_LAUNCHER_TICKET`. The Battleforge hub redeems it at `POST /api/v2/account/battleforge-ticket/redeem`, sending `X-Battleforge-Secret`. The first sign-in creates a Battleforge account named after the launcher username, with a number added if that name is taken; later sign-ins return to it.
+
+1. Generate a secret of at least 32 characters. Set it as `BATTLEFORGE_LINK_SECRET` for this service, and save it alone in a file for the hub.
+2. Start the hub with `--launcher-api http://<cdn-host>:7384 --launcher-secret-file <file>` (or `Start-BattleforgeServer.ps1 -LauncherApi … -LauncherSecretFile …`).
+
+Both routes return 404 until the secret is set, and the game falls back to its own sign-in screen. The hub talks to this service over plain HTTP, so keep the two on one host or a private network. Tickets are held in memory, so a service restart invalidates unspent ones.
+
 ## Verification
 
 ```powershell

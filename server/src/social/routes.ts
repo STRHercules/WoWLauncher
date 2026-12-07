@@ -9,6 +9,7 @@ import type { MediaExt, MediaKind } from './store.js';
 import { ChatService } from './chat.js';
 import { CommunityService } from './communities.js';
 import { dmWire, mountChat } from './chat-routes.js';
+import { BattleforgeTickets, hubSecretMatches } from './battleforge-tickets.js';
 
 export interface SocialOptions {
 	/** Directory holding accounts.json, social.json, and the avatar files. */
@@ -181,6 +182,32 @@ export const createSocialRouter = (service: SocialService, store: Store): expres
 			res.json({ ok: true });
 		})
 	);
+
+	// Battleforge sign-in: the launcher takes a one-time ticket for the game it starts, and the
+	// Battleforge hub redeems it with BATTLEFORGE_LINK_SECRET. Both routes 404 until that is set.
+	const battleforge = new BattleforgeTickets();
+	const battleforgeEnabled = () => (process.env.BATTLEFORGE_LINK_SECRET ?? '').length >= 32;
+	router.post(
+		'/api/v2/account/battleforge-ticket',
+		requireAuth,
+		wrap(async (_req, res) => {
+			if (!battleforgeEnabled()) throw new ApiError(404, 'battleforge_disabled', 'Battleforge sign-in is not enabled on this server.');
+			const account = res.locals.account;
+			res.json(battleforge.issue({ accountId: account.id, username: account.username }));
+		})
+	);
+	router.post('/api/v2/account/battleforge-ticket/redeem', (req, res) => {
+		if (!hubSecretMatches(process.env.BATTLEFORGE_LINK_SECRET, req.get('x-battleforge-secret'))) {
+			res.status(404).end();
+			return;
+		}
+		const holder = battleforge.redeem(str(body(req).ticket));
+		if (!holder) {
+			res.status(403).json({ error: 'invalid_ticket' });
+			return;
+		}
+		res.json(holder);
+	});
 
 	// A unified identity cannot be detached or reassigned through an older launcher.
 	router.all('/api/v2/account/game-link', requireAuth, (_req, res) => {
