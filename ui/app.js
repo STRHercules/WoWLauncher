@@ -413,7 +413,7 @@ function accountApiBase() {
 
 async function accountRequest(path, { method = 'GET', body, token } = {}) {
   const base = token === '' ? String(appState.settings.accountApi || '').trim().replace(/\/+$/, '') : accountApiBase();
-  if (!base) throw new Error('Set the Esteria account API address in settings first.');
+  if (!base) throw new Error('Set the account API address in settings first.');
   const authToken = token ?? accountSession()?.token;
   const response = await fetch(`${base}${path}`, {
     method,
@@ -426,7 +426,7 @@ async function accountRequest(path, { method = 'GET', body, token } = {}) {
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    const error = new Error(payload?.message || `Esteria account request failed (${response.status}).`);
+    const error = new Error(payload?.message || `Account request failed (${response.status}).`);
     error.code = payload?.error;
     error.status = response.status;
     if (response.status === 401 && authToken === accountSession()?.token && !['/api/v2/account/login', '/api/v2/account/register', '/api/v2/account/password'].includes(path)) {
@@ -915,7 +915,7 @@ function renderAccountPanel() {
   const name = me?.displayName || session?.displayName || session?.username || 'Your profile';
   $('#accountName').textContent = name;
   $('#accountGameLink').textContent = session && me?.gameAccount ? `@${session.username} · Game account ${me.gameAccount}` : '';
-  $('#accountHint').textContent = me?.statusMessage || 'One account for Esteria and the game.';
+  $('#accountHint').textContent = me?.statusMessage || 'One account for the launcher, Esteria and Battleforge.';
   applyAvatar($('#accountAvatar'), absoluteAvatarUrl(me?.avatarUrl), name.slice(0, 2).toUpperCase());
   const cover = $('#accountCover');
   cover.replaceChildren();
@@ -936,8 +936,8 @@ function setAuthMode(register) {
   $('#authLoginTab').setAttribute('aria-pressed', String(!register));
   $('#authRegisterTab').setAttribute('aria-pressed', String(register));
   $('#accountLoginButton').textContent = register ? 'Create account' : 'Sign in';
-  $('#authTitle').textContent = register ? 'Create your Esteria account' : 'Welcome to Esteria';
-  $('#authDescription').textContent = register ? 'Start your journey with one account for everything.' : 'Sign in with your game account to continue.';
+  $('#authTitle').textContent = register ? 'Create your account' : 'Welcome back';
+  $('#authDescription').textContent = register ? 'One account for the launcher, Esteria and Battleforge.' : 'Sign in to play Esteria and Battleforge.';
   $('#accountPasswordInput').autocomplete = register ? 'new-password' : 'current-password';
   $('#accountPasswordInput').maxLength = register ? 16 : 128;
   $('#accountConfirmInput').required = register;
@@ -992,7 +992,7 @@ async function signInAccount() {
     renderSocialPanel();
     restoreMainView();
     await Promise.all([refreshGamePresence(), refreshAccountFeed({ publish: false })]);
-    showToast(authRegister ? 'Account created. Welcome to Esteria!' : `Welcome back, ${account.displayName}.`);
+    showToast(authRegister ? 'Account created. Welcome!' : `Welcome back, ${account.displayName}.`);
   } catch (error) {
     errorNode.textContent = error.message || String(error);
     errorNode.hidden = false;
@@ -1241,7 +1241,7 @@ function hideFriendMenu() {
 
 async function setFriendNickname(name) {
   if (!accountSession()) {
-    showToast('Sign in to your Esteria account to set nicknames.');
+    showToast('Sign in to your account to set nicknames.');
     return;
   }
   const current = friendRecord(name).note;
@@ -1262,7 +1262,7 @@ async function setFriendNickname(name) {
 
 async function setFriendFavorite(name, favorite) {
   if (!accountSession()) {
-    showToast('Sign in to your Esteria account to manage favorites.');
+    showToast('Sign in to your account to manage favorites.');
     return;
   }
   try {
@@ -1280,7 +1280,7 @@ async function setFriendFavorite(name, favorite) {
 
 async function uploadHeader() {
   if (!accountSession()) {
-    showToast('Sign in to your Esteria account to set a profile header.');
+    showToast('Sign in to your account to set a profile header.');
     return;
   }
   const picked = await invokeTauri('pick_upload', { kind: 'header' });
@@ -1322,7 +1322,7 @@ async function refreshCommunity() {
     feed.replaceChildren();
     const note = document.createElement('div');
     note.className = 'empty-detail';
-    note.textContent = 'Sign in to your Esteria account to post updates friends can see.';
+    note.textContent = 'Sign in to your account to post updates friends can see.';
     feed.append(note);
     return;
   }
@@ -1407,7 +1407,7 @@ async function attachPostMedia() {
 
 async function publishPost() {
   if (!accountSession()) {
-    showToast('Sign in to your Esteria account to post.');
+    showToast('Sign in to your account to post.');
     return;
   }
   const body = $('#postBodyInput').value.trim();
@@ -1710,7 +1710,7 @@ async function saveSocialSettings() {
 function updateFriendDialogHint() {
   $('#friendHint').textContent = accountSession()
     ? "Enter a friend's tag (Name#123456) or search by display name. Tags are shown in profiles; logins are never shared."
-    : 'Sign in to your Esteria account to find players. Without an account, friends stay on this PC and are matched against the shared presence snapshot.';
+    : 'Sign in to your account to find players. Without an account, friends stay on this PC and are matched against the shared presence snapshot.';
 }
 
 function openFriendDialog() {
@@ -1849,8 +1849,8 @@ function renderChatDialog() {
 
 function updateChatNote() {
   $('#chatLocalNote').textContent = accountSession()
-    ? 'Chats are delivered through the Esteria account service and sync between devices.'
-    : 'Chat history persists on this PC. Sign in to your Esteria account to chat with players through the server.';
+    ? 'Chats are delivered through the account service and sync between devices.'
+    : 'Chat history persists on this PC. Sign in to your account to chat with players through the server.';
 }
 
 async function openChatDialog(friendName = null) {
@@ -2249,7 +2249,7 @@ async function verifyInstallation({ silent = false } = {}) {
   if (!appState.settings.gamePath) {
     if (!silent) {
       openSettings();
-      showToast('Choose an Esteria install folder first.');
+      showToast(`Choose a ${activeGameName()} install folder first.`);
     }
     return null;
   }
@@ -2276,11 +2276,11 @@ async function verifyInstallation({ silent = false } = {}) {
         if (!silent) showToast('Client found. Add a client manifest to enable CDN updates and repair.');
       } else {
         setUpdateStatus('Client not installed');
-        if (!silent) showToast('Configure a client manifest so the launcher can install Esteria.');
+        if (!silent) showToast(`Configure a client manifest so the launcher can install ${activeGameName()}.`);
       }
     } else if (result.upToDate) {
       setUpdateStatus(`Up to date · ${result.manifestVersion || 'verified'}`);
-      if (!silent) showToast(`Verified ${result.checkedFiles} files. Esteria is up to date.`);
+      if (!silent) showToast(`Verified ${result.checkedFiles} files. ${activeGameName()} is up to date.`);
     } else {
       const broken = result.missingFiles + result.corruptFiles;
       const verb = result.clientInstalled ? 'need repair' : 'ready to install';
@@ -2331,7 +2331,7 @@ async function autoUpdateManagedAddons({ silent = false } = {}) {
 async function repairInstallation() {
   if (appState.updateRunning) return;
   if (!appState.settings.manifestSource && !appState.settings.clientSource) {
-    showToast('Configure a client manifest or download link before installing or repairing Esteria.');
+    showToast(`Configure a client manifest or download link before installing or repairing ${activeGameName()}.`);
     openSettings();
     return;
   }
@@ -2453,7 +2453,7 @@ $('#downloadsButton').addEventListener('click', () => {
 playButton.addEventListener('click', async () => {
   if (!appState.settings.gamePath) {
     openSettings();
-    showToast('Choose an Esteria install folder first.');
+    showToast(`Choose a ${activeGameName()} install folder first.`);
     return;
   }
 

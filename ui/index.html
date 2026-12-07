@@ -4,16 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#171a20" />
-  <title>Esteria Launcher</title>
+  <title>Esteria × Battleforge</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body class="auth-required">
   <div class="app-shell">
     <header class="titlebar" data-tauri-drag-region>
       <div class="titlebar-left" data-tauri-drag-region>
-        <div class="brand" aria-label="Esteria">
+        <div class="brand" aria-label="Esteria and Battleforge">
           <img src="./assets/esteria-icon.png" alt="" class="brand-mark" />
-          <span class="brand-name">Esteria</span>
+          <img src="./assets/battleforge-icon.png" alt="" class="brand-mark" />
+          <span class="brand-name">Esteria <span class="brand-x">×</span> Battleforge</span>
         </div>
 
         <nav class="primary-nav" aria-label="Primary">
@@ -47,7 +48,7 @@
     </header>
 
     <section class="primary-shell">
-      <nav class="game-strip" aria-label="Esteria applications">
+      <nav class="game-strip" aria-label="Game applications">
         <div class="all-games">
           <button class="all-games-button" id="allGamesButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="allGamesMenu">
             <span class="grid-icon" aria-hidden="true">⠿</span>
@@ -277,7 +278,7 @@
               <div class="account-cover" id="accountCover"></div>
               <div class="account-identity">
                 <span class="account-avatar" id="accountAvatar">?</span>
-                <div class="account-copy"><h2 id="accountName">Your profile</h2><span id="accountGameLink"></span><p id="accountHint">One account for Esteria and the game.</p></div>
+                <div class="account-copy"><h2 id="accountName">Your profile</h2><span id="accountGameLink"></span><p id="accountHint">One account for the launcher, Esteria and Battleforge.</p></div>
                 <button class="dialog-secondary" id="accountLogoutButton" type="button">Sign out</button>
               </div>
               <form id="profileForm" class="account-profile-form">
@@ -583,12 +584,12 @@
 
   <main class="auth-screen" id="authScreen" aria-labelledby="authTitle">
     <div class="auth-art" aria-hidden="true">
-      <div class="auth-art-copy"><h2>A world to call home.</h2><p>Your characters. Your friends. Your next adventure.</p></div>
+      <div class="auth-art-copy"><h2>Two worlds. One account.</h2><p>Explore the custom Wrath-era world of Esteria, or command your army in Battleforge.</p></div>
     </div>
     <section class="auth-content">
-      <img class="auth-mark" src="./assets/esteria-icon.png" alt="Esteria" />
-      <h1 id="authTitle">Welcome to Esteria</h1>
-      <p id="authDescription">Sign in with your game account to continue.</p>
+      <div class="auth-marks"><img class="auth-mark" src="./assets/esteria-icon.png" alt="Esteria" /><img class="auth-mark" src="./assets/battleforge-icon.png" alt="Battleforge" /></div>
+      <h1 id="authTitle">Welcome back</h1>
+      <p id="authDescription">Sign in to play Esteria and Battleforge.</p>
       <div class="auth-tabs" role="group" aria-label="Account access">
         <button id="authLoginTab" type="button" aria-pressed="true">Sign in</button>
         <button id="authRegisterTab" type="button" aria-pressed="false">Create account</button>
@@ -616,7 +617,7 @@
         <p class="auth-error" id="authError" role="alert" hidden></p>
         <button class="dialog-primary auth-submit" id="accountLoginButton" type="submit">Sign in</button>
       </form>
-      <p class="auth-shared-note">One account for the launcher and World of Warcraft: Esteria.</p>
+      <p class="auth-shared-note">One account for the launcher, World of Warcraft: Esteria and Battleforge.</p>
       <button class="text-button auth-settings" id="authSettingsButton" type="button">Connection settings</button>
     </section>
   </main>
