@@ -67,7 +67,24 @@ local function check(result)
   if result.error then setStatus(result.message or "Chat disconnected."); return false end
   return true
 end
-local refreshFeed, loadHistory, renderMessages, renderList
+local communities, communityInvites, pollCount = {}, {}, 0
+local function historyPayload(thread, before)
+  local cid, chid = thread.key:match("^cm:(%d+):(%d+)$")
+  local since = before and 0 or cursors[thread.key] or 0
+  if cid then return { op = "cHistory", id = tonumber(cid), channelId = tonumber(chid), since = since, before = before } end
+  return { op = "history", conversation = thread.key, since = since, before = before }
+end
+local function readPayload(key, cursor)
+  local cid, chid = key:match("^cm:(%d+):(%d+)$")
+  if cid then return { op = "cRead", id = tonumber(cid), channelId = tonumber(chid), cursor = cursor } end
+  return { op = "read", conversation = key, cursor = cursor }
+end
+local function sendPayload(key, body, requestId, attachments)
+  local cid, chid = key:match("^cm:(%d+):(%d+)$")
+  if cid then return { op = "cSend", id = tonumber(cid), channelId = tonumber(chid), body = body, requestId = requestId } end
+  return { op = "send", conversation = key, body = body, requestId = requestId, attachments = attachments }
+end
+local refreshFeed, loadHistory, renderMessages, renderList, refreshCommunities
 local function choose(key, name)
   active = { key = key, name = name }; messages[key] = messages[key] or {}; sendAttempt = nil
   pendingMedia = {}; clearMedia(); setStatus(name); renderMessages(); loadHistory()
@@ -90,7 +107,17 @@ renderList = function()
     end
   end
   for _, g in ipairs(groups) do add("group:" .. g.id, g.name, tostring(g.unread or 0) .. " unread") end
-  for _, f in ipairs(friends) do add("dm:" .. f.username, f.displayName, (f.presence or "offline") .. " | " .. tostring(f.unread or 0) .. " unread", f.avatarUrl) end
+  for _, f in ipairs(friends) do
+    local game = f.gamePresence -- character, level and zone, shared with account friends
+    local where = game and (" | " .. (game.characterName or "") .. (game.level and (" L" .. game.level) or "") .. (game.zone and (" " .. game.zone) or "")) or ""
+    add("dm:" .. (f.tag ~= "" and f.tag or f.username), f.displayName .. (f.tag and f.tag ~= "" and (" " .. f.tag) or ""),
+      (f.presence or "offline") .. where .. " | " .. tostring(f.unread or 0) .. " unread", f.avatarUrl)
+  end
+  for _, c in ipairs(communities) do
+    for _, ch in ipairs(c.channels or {}) do
+      add("cm:" .. c.id .. ":" .. ch.id, c.name .. " #" .. ch.name, tostring(ch.unread or 0) .. " unread | " .. c.role)
+    end
+  end
   list:SetHeight(math.max(1, index * 46))
 end
 local blocks = {}
@@ -138,7 +165,7 @@ end
 loadHistory = function(before)
   if not active or historyBusy then return end
   local thread = active; historyBusy = true
-  chat.request({ op = "history", conversation = thread.key, since = before and 0 or cursors[thread.key] or 0, before = before }, function(result)
+  chat.request(historyPayload(thread, before), function(result)
     historyBusy = false
     if not check(result) then return end
     local existing, map = messages[thread.key] or {}, {}
@@ -156,7 +183,7 @@ loadHistory = function(before)
     if active and active.key == thread.key then
       renderMessages(before ~= nil)
       if frame:IsShown() and #merged > 0 and scroll:GetVerticalScroll() >= scroll:GetVerticalScrollRange() - 10 then
-        chat.request({op = "read", conversation = thread.key, cursor = math.min(merged[#merged].id, cursors[thread.key] or 0)}, check)
+        chat.request(readPayload(thread.key, math.min(merged[#merged].id, cursors[thread.key] or 0)), check)
       end
     end
     if incoming and EsteriaChatDB.sounds and me.explicitPresence ~= "dnd" then PlaySoundFile(cfg.incomingSound) end
@@ -170,7 +197,7 @@ refreshFeed = function(page, accumulator)
     accumulator = accumulator or {friends = {}, groups = {}, incoming = {}}
     for _, f in ipairs(result.friends or {}) do accumulator.friends[#accumulator.friends + 1] = f end
     for _, g in ipairs(result.groups or {}) do accumulator.groups[#accumulator.groups + 1] = g end
-    for _, invite in ipairs(result.incoming or {}) do accumulator.incoming[#accumulator.incoming + 1] = invite.username end
+    for _, invite in ipairs(result.incoming or {}) do accumulator.incoming[#accumulator.incoming + 1] = invite.tag or invite.username end
     if result.hasMore then refreshFeed((page or 0) + 1, accumulator); return end
     feedBusy = false; me = result.me; friends, groups = accumulator.friends, accumulator.groups
     chat.incoming = accumulator.incoming
@@ -183,6 +210,16 @@ refreshFeed = function(page, accumulator)
     renderList(); setStatus(active and active.name or "Signed in as " .. me.displayName)
   end)
 end
+refreshCommunities = function()
+  if not me then return end
+  chat.request({ op = "cList" }, function(result)
+    if result.error then return end
+    communities, communityInvites = result.communities or {}, result.invites or {}
+    chat.communityInvites = communityInvites
+    renderList()
+  end)
+end
+chat.refreshCommunities = function() if refreshCommunities then refreshCommunities() end end
 local function send()
   if not active or sending or not me then return end
   local body = composer:GetText():match("^%s*(.-)%s*$")
@@ -194,8 +231,7 @@ local function send()
     sendAttempt = {signature = signature, id = "game_" .. me.username .. "_" .. time() .. "_" .. math.floor(GetTime() * 1000) .. "_" .. requestSerial}
   end
   sending = true
-  chat.request({op = "send", conversation = thread.key, body = body, requestId = sendAttempt.id,
-    attachments = #pendingMedia > 0 and pendingMedia or nil}, function(result)
+  chat.request(sendPayload(thread.key, body, sendAttempt.id, #pendingMedia > 0 and pendingMedia or nil), function(result)
     sending = false
     if not check(result) then return end
     messages[thread.key] = messages[thread.key] or {}
@@ -214,6 +250,7 @@ local older = button(frame, "Older", 65, function()
 end); older:SetPoint("TOPLEFT", 220, -48)
 local attach = button(frame, "Attach", 65, function()
   if not active or not capabilities or not capabilities.features.attachments then return end
+  if active.key:match("^cm:") then setStatus("Images are not available in communities yet."); return end
   if not EsteriaChatMediaUpload then setStatus("Sending images needs the supported chat extension/helper."); return end
   chat.request({op = "mediaTicket"}, function(result)
     if check(result) then EsteriaChatMediaUpload(result.token, active.key) end
@@ -223,27 +260,33 @@ local preferences = button(frame, "Autoplay", 82, function()
   EsteriaChatDB.autoplay = not EsteriaChatDB.autoplay; setStatus(EsteriaChatDB.autoplay and "Autoplay enabled" or "Autoplay disabled")
 end); preferences:SetPoint("TOPLEFT", 360, -48)
 local refresh = button(frame, "Refresh", 72, function() refreshFeed(); loadHistory() end); refresh:SetPoint("TOPLEFT", 12, -48)
-local socialDialog = CreateFrame("Frame", nil, frame); socialDialog:SetSize(360, 210); socialDialog:SetPoint("CENTER"); socialDialog:SetFrameStrata("FULLSCREEN_DIALOG")
+local socialDialog = CreateFrame("Frame", nil, frame); socialDialog:SetSize(440, 210); socialDialog:SetPoint("CENTER"); socialDialog:SetFrameStrata("FULLSCREEN_DIALOG")
 socialDialog:SetBackdrop({bgFile = texture, edgeFile = bubble, edgeSize = 8}); socialDialog:SetBackdropColor(unpack(cfg.panel)); socialDialog:EnableMouse(true); socialDialog:Hide()
 local dialogTitle = label(socialDialog, "Friend account", 13); dialogTitle:SetPoint("TOPLEFT", 12, -12)
-local dialogInput = edit(socialDialog, 336); dialogInput:SetPoint("TOPLEFT", 12, -38); dialogInput:SetMaxLetters(400)
-local dialogHint = label(socialDialog, "", 11); dialogHint:SetPoint("TOPLEFT", 12, -72); dialogHint:SetWidth(336)
+local dialogInput = edit(socialDialog, 416); dialogInput:SetPoint("TOPLEFT", 12, -38); dialogInput:SetMaxLetters(400)
+local dialogHint = label(socialDialog, "", 11); dialogHint:SetPoint("TOPLEFT", 12, -72); dialogHint:SetWidth(416)
 local actionButton = button(socialDialog, "Add friend", 100, function() end); actionButton:SetPoint("BOTTOMLEFT", 12, 12)
 local acceptButton = button(socialDialog, "Accept", 90, function()
   chat.request({op = "accept", username = dialogInput:GetText()}, function(result) if check(result) then socialDialog:Hide(); refreshFeed() end end)
 end); acceptButton:SetPoint("BOTTOMLEFT", 118, 12)
 local cancelButton = button(socialDialog, "Cancel", 80, function() socialDialog:Hide(); dialogInput:ClearFocus() end); cancelButton:SetPoint("BOTTOMRIGHT", -12, 12)
+-- Character friends keep the client's own friend list and rules; this just hands the name to it.
+local characterButton = button(socialDialog, "Add character", 120, function()
+  local name = dialogInput:GetText():match("^%s*(%a+)%s*$")
+  if not name then dialogHint:SetText("Enter a character name (letters only)."); return end
+  AddFriend(name); socialDialog:Hide(); dialogInput:ClearFocus()
+end); characterButton:SetPoint("BOTTOMLEFT", 214, 12)
 dialogInput:SetScript("OnEscapePressed", function() socialDialog:Hide(); dialogInput:ClearFocus() end)
 local addFriend = button(frame, "Friend +", 82, function()
-  dialogTitle:SetText("Friend account"); dialogHint:SetText("Enter the social account name.\nRequests: " .. table.concat(chat.incoming or {}, ", "))
-  dialogInput:SetText(""); acceptButton:Show(); actionButton.text:SetText("Add friend")
+  dialogTitle:SetText("Add friend"); dialogHint:SetText("Account: enter a tag like Name#123456 (shared across characters).\nCharacter: enter a character name.\nRequests: " .. table.concat(chat.incoming or {}, ", "))
+  dialogInput:SetText(""); acceptButton:Show(); characterButton:Show(); actionButton.text:SetText("Add account")
   actionButton:SetScript("OnClick", function()
     chat.request({op = "friend", username = dialogInput:GetText()}, function(result) if check(result) then socialDialog:Hide(); refreshFeed() end end)
   end); socialDialog:Show(); dialogInput:SetFocus()
 end); addFriend:SetPoint("TOPLEFT", 90, -48)
 local newGroup = button(frame, "Group +", 82, function()
   dialogTitle:SetText("New group"); dialogHint:SetText("Enter group name;friend1,friend2\nUse social account names from your friends list.")
-  dialogInput:SetText(""); acceptButton:Hide(); actionButton.text:SetText("Create group")
+  dialogInput:SetText(""); acceptButton:Hide(); characterButton:Hide(); actionButton.text:SetText("Create group")
   actionButton:SetScript("OnClick", function()
     local name, usernames = dialogInput:GetText():match("^([^;]+);(.+)$"); local members = {}
     if not name then dialogHint:SetText("Enter group name;friend1,friend2"); return end
@@ -286,7 +329,9 @@ ticker:SetScript("OnUpdate", function(_, delta)
   poll = poll + delta
   if poll >= 5 then
     poll = 0
-    if me then refreshFeed(); if active then loadHistory() end else getCapabilities() end
+    -- A hidden panel stays quiet: its polling shares the account's 60-per-minute bridge limit with the retail Social window and the launcher.
+    if not frame:IsShown() then return end
+    if me then refreshFeed(); if active then loadHistory() end; pollCount = pollCount + 1; if pollCount % 4 == 1 then refreshCommunities() end else getCapabilities() end
     if (#media > 0 or #avatars > 0 or #pendingMedia > 0) and EsteriaChatMediaAuthorize then
       chat.request({op = "mediaTicket"}, function(result) if check(result) then EsteriaChatMediaAuthorize(result.token) end end)
     end
@@ -333,6 +378,18 @@ SlashCmdList.ESTERIACHAT = function(command)
     if not name then setStatus("/ec group NAME;friend1,friend2"); frame:Show(); return end
     for username in names:gmatch("[^,%s]+") do members[#members + 1] = username end
     chat.request({op = "createGroup", name = name, members = members}, function(result) if check(result) then refreshFeed(); choose("group:" .. result.group.id, result.group.name) end end)
+  elseif action == "cjoin" then
+    chat.request({op = "cJoin", code = rest}, function(result) if check(result) then DEFAULT_CHAT_FRAME:AddMessage("Joined community " .. tostring(result.name)); refreshCommunities() end end)
+  elseif action == "ccreate" then
+    chat.request({op = "cCreate", name = rest}, function(result) if check(result) then DEFAULT_CHAT_FRAME:AddMessage("Created community " .. tostring(result.name) .. " (id " .. tostring(result.id) .. ")"); refreshCommunities() end end)
+  elseif action == "cinvite" then
+    local id, tag = rest:match("^(%d+)%s+(%S+)$")
+    if not id then DEFAULT_CHAT_FRAME:AddMessage("Usage: /ec cinvite COMMUNITY_ID Name#123456"); return end
+    chat.request({op = "cInviteTag", id = tonumber(id), tag = tag}, function(result) if check(result) then DEFAULT_CHAT_FRAME:AddMessage("Invitation sent.") end end)
+  elseif action == "caccept" or action == "cdecline" then
+    chat.request({op = "cInviteRespond", id = tonumber(rest), accept = action == "caccept"}, function(result) if check(result) then refreshCommunities() end end)
+  elseif action == "cleave" then
+    chat.request({op = "cLeave", id = tonumber(rest)}, function(result) if check(result) then DEFAULT_CHAT_FRAME:AddMessage("You left the community."); refreshCommunities() end end)
   elseif action == "presence" then chat.request({op = "presence", presence = rest}, check)
   elseif action == "privacy" then chat.request({op = "privacy", shareCharacterPresence = rest == "on"}, check)
   elseif action == "unblock" then chat.request({op = "block", username = rest, remove = true}, check)

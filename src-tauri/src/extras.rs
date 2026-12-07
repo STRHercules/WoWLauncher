@@ -13,7 +13,7 @@ pub fn pause_download() {
 }
 
 /// Moves `src` into `dst`, merging directories and replacing files.
-fn move_tree(src: &Path, dst: &Path) -> Result<(), String> {
+pub(crate) fn move_tree(src: &Path, dst: &Path) -> Result<(), String> {
     fs::create_dir_all(dst).map_err(|error| format!("Could not create {}: {error}", dst.display()))?;
     let mut entries = fs::read_dir(src).map_err(|error| format!("Could not read {}: {error}", src.display()))?
         .collect::<Result<Vec<_>, _>>().map_err(|error| error.to_string())?;
@@ -63,15 +63,14 @@ fn source_promotion_preserves_launcher_state_and_installs_executable_last() {
 /// Returns false when a client is already present. The manifest repair pass afterwards tops up anything missing.
 #[tauri::command]
 pub async fn install_from_source(app: tauri::AppHandle, settings: LauncherSettings) -> Result<bool, String> {
+    let _operation = bootstrap::INSTALL_LOCK.try_lock().map_err(|_| "Another install operation is running.".to_string())?;
     let _install = SOURCE_INSTALL.try_lock().map_err(|_| "A client source install is already running.".to_string())?;
+    let root = game_root_from_settings(&settings, true)?;
+    if bootstrap::has_client_files(&root)? { return Ok(false); }
     let url = Url::parse(settings.client_source.trim()).map_err(|error| format!("Invalid client link: {error}"))?;
     let torrent = torrent::is_torrent_source(&url);
     if !torrent && !(matches!(url.scheme(), "http" | "https") && url.path().to_ascii_lowercase().ends_with(".zip")) {
         return Err("Use an HTTP(S) .zip or .torrent link, or a magnet link.".to_string());
-    }
-    let root = game_root_from_settings(&settings, true)?;
-    if root.join("Wow.exe").is_file() {
-        return Ok(false);
     }
     PAUSED.store(false, Ordering::SeqCst);
     let work = root.join(".launcher").join("source").join(hex::encode(Sha256::digest(url.as_str().as_bytes())));

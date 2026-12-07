@@ -1,6 +1,6 @@
 {
   "name": "esteria-launcher",
-  "version": "0.8.6",
+  "version": "0.8.9",
   "private": true,
   "description": "Desktop launcher for Esteria",
   "scripts": {

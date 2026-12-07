@@ -25,6 +25,7 @@ use url::Url;
 
 mod extras;
 mod torrent;
+mod bootstrap;
 
 const SETTINGS_DIR: &str = "EsteriaLauncher";
 const SETTINGS_FILE: &str = "settings.json";
@@ -256,6 +257,8 @@ struct PatchManifest {
     files: Vec<PatchFile>,
     #[serde(default)]
     bundles: Vec<PatchBundle>,
+    #[serde(default)]
+    bootstrap: Option<bootstrap::Bootstrap>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1806,6 +1809,7 @@ fn clear_cache_before_launch(root: &Path, enabled: bool) -> Result<(), String> {
 
 #[tauri::command]
 fn launch_game(app: tauri::AppHandle, settings: LauncherSettings) -> Result<(), String> {
+    let _operation = bootstrap::INSTALL_LOCK.try_lock().map_err(|_| "An install operation is running.".to_string())?;
     let executable = game_executable_from_settings(&settings)?;
     if !executable.is_file() {
         return Err("Esteria is not installed yet. Run Install/Update first.".to_string());
@@ -2069,6 +2073,7 @@ async fn repair_installation(
     app: tauri::AppHandle,
     settings: LauncherSettings,
 ) -> Result<RepairResult, String> {
+    let _operation = bootstrap::INSTALL_LOCK.try_lock().map_err(|_| "Another install operation is running.".to_string())?;
     extras::PAUSED.store(false, Ordering::SeqCst);
     let root = game_root_from_settings(&settings, true)?;
     let (manifest, origin) = load_manifest(&settings.manifest_source).await?;
@@ -2291,6 +2296,7 @@ async fn install_addon(
     settings: LauncherSettings,
     addon_id: String,
 ) -> Result<AddonActionResult, String> {
+    let _operation = bootstrap::INSTALL_LOCK.try_lock().map_err(|_| "Another install operation is running.".to_string())?;
     if settings.addon_catalog_source.trim().is_empty() {
         return Err("Configure an addon catalog first.".to_string());
     }
@@ -2305,6 +2311,7 @@ async fn install_addon(
 
 #[tauri::command]
 async fn install_required_addons(settings: LauncherSettings) -> Result<Vec<AddonActionResult>, String> {
+    let _operation = bootstrap::INSTALL_LOCK.try_lock().map_err(|_| "Another install operation is running.".to_string())?;
     if settings.addon_catalog_source.trim().is_empty() {
         return Ok(Vec::new());
     }
@@ -2333,6 +2340,7 @@ async fn install_required_addons(settings: LauncherSettings) -> Result<Vec<Addon
 
 #[tauri::command]
 async fn update_managed_addons(settings: LauncherSettings) -> Result<Vec<AddonActionResult>, String> {
+    let _operation = bootstrap::INSTALL_LOCK.try_lock().map_err(|_| "Another install operation is running.".to_string())?;
     if settings.addon_catalog_source.trim().is_empty() {
         return Ok(Vec::new());
     }
@@ -2363,6 +2371,7 @@ async fn remove_addon(
     settings: LauncherSettings,
     addon_id: String,
 ) -> Result<AddonActionResult, String> {
+    let _operation = bootstrap::INSTALL_LOCK.try_lock().map_err(|_| "Another install operation is running.".to_string())?;
     let root = game_root_from_settings(&settings, true)?;
     if !settings.addon_catalog_source.trim().is_empty() {
         let (catalog, _) = load_addon_catalog(&settings.addon_catalog_source).await?;
@@ -2973,6 +2982,8 @@ fn main() {
             is_game_running,
             verify_installation,
             repair_installation,
+            bootstrap::install_bootstrap,
+            bootstrap::wipe_installation,
             extras::pause_download,
             extras::install_from_source,
             extras::list_screenshots,

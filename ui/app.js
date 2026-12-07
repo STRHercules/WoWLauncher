@@ -140,6 +140,7 @@ function setLauncherView(view = 'home') {
   $('#patchNotesSection').hidden = view !== 'patchnotes';
   $('#storySection').hidden = view !== 'story';
   $('#imagesSection').hidden = view !== 'images';
+  $('#communitiesSection').hidden = view !== 'communities';
   $('#communitySection').hidden = view !== 'community';
   const showHome = view === 'home';
   $('#hero').hidden = !showHome;
@@ -166,6 +167,7 @@ gameTabs.forEach((tab) => {
     if (view === 'account') await refreshGameAccount();
     if (view === 'stats') await refreshStats();
     if (view === 'images') await refreshImages();
+    if (view === 'communities') await window.communities?.open();
   });
 });
 
@@ -523,6 +525,66 @@ async function refreshAccountFeed({ publish = true } = {}) {
   return appState.accountFeed;
 }
 
+// Live friend events. A fresh connection never replays history; a reconnect only badges what was missed.
+let socialLastEventId = '';
+let socialTick = async () => {};
+let socialTickTimer = null;
+// Events refresh the panel and notify at once instead of waiting for the 20 second poll.
+function requestSocialTick() {
+  clearTimeout(socialTickTimer);
+  socialTickTimer = setTimeout(() => socialTick().catch((error) => console.warn('Social refresh failed', error)), 400);
+}
+let socialEventsToken = '';
+
+function handleSocialEvent(block) {
+  let id = '';
+  let data = '';
+  for (const line of block.split('\n')) {
+    if (line.startsWith('id: ')) id = line.slice(4);
+    else if (line.startsWith('data: ')) data += line.slice(6);
+  }
+  if (id) socialLastEventId = id;
+  if (!data) return;
+  let event;
+  try { event = JSON.parse(data); } catch { return; }
+  if (event.type === 'hello' || !appState.authenticated) return;
+  if (String(event.type).startsWith('community_')) { window.communities?.onEvent(event); return; }
+  if (['message', 'group_message', 'presence'].includes(event.type)) requestSocialTick();
+  else refreshAccountFeed({ publish: false }).then(renderSocialPanel);
+  if (event.missed) return;
+  const from = event.data?.from || 'Someone';
+  if (event.type === 'friend_request') { playChatSound('incoming'); showToast(`${from} sent you a friend request.`); }
+  else if (event.type === 'friend_accepted') showToast(`${from} accepted your friend request.`);
+  else if (event.type === 'presence' && event.data?.presence === 'online' && event.data?.was === 'offline' && appState.social?.preferences?.desktopNotifications !== false)
+    showToast(`${from} is now online.`);
+}
+
+async function runSocialEvents() {
+  for (;;) {
+    const session = accountSession();
+    try {
+      if (!session || !appState.authenticated) throw new Error('signed out');
+      if (socialEventsToken !== session.token) { socialEventsToken = session.token; socialLastEventId = ''; }
+      const response = await fetch(`${accountApiBase()}/api/v2/social/events`, {
+        headers: { authorization: `Bearer ${session.token}`, ...(socialLastEventId ? { 'last-event-id': socialLastEventId } : {}) }
+      });
+      if (!response.ok || !response.body) throw new Error(`events ${response.status}`);
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += value;
+        for (let end = buffer.indexOf('\n\n'); end >= 0; end = buffer.indexOf('\n\n')) {
+          handleSocialEvent(buffer.slice(0, end));
+          buffer = buffer.slice(end + 2);
+        }
+      }
+    } catch { /* offline or signed out: retry below; the 20s poll still keeps the UI current */ }
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+  }
+}
+
 function socialFriends() {
   if (accountSession() && appState.accountFeed) {
     return (appState.accountFeed.friends || []).map((friend) => ({
@@ -532,7 +594,10 @@ function socialFriends() {
       statusMessage: friend.statusMessage || '',
       note: friend.note || '',
       avatarUrl: absoluteAvatarUrl(friend.avatarUrl),
-      character: {},
+      // Account friends see character, level and zone as reported by the realm.
+      character: friend.gamePresence
+        ? { name: friend.gamePresence.characterName, zone: friend.gamePresence.zone, level: friend.gamePresence.level }
+        : {},
       unread: Number(friend.unread) || 0,
       online: normalizePresence(friend.presence) !== 'offline'
     }));
@@ -597,7 +662,7 @@ function renderSocialPanel() {
   $('#profileStatusMessage').textContent =
     (appState.gamePresence ? gameStatusText(appState.gamePresence) : '') ||
     profile.statusMessage ||
-    (profile.favoriteCharacter ? `Favorite: ${profile.favoriteCharacter}` : session ? `Signed in as @${session.username}` : '');
+    (profile.favoriteCharacter ? `Favorite: ${profile.favoriteCharacter}` : session ? `Signed in as ${appState.accountFeed?.me?.tag || `@${session.username}`}` : '');
   const profileDot = $('#profilePresenceDot');
   profileDot.className = `status-dot ${normalizePresence(profile.presence)}`;
 
@@ -645,7 +710,7 @@ function renderSocialPanel() {
       const name = document.createElement('strong');
       name.textContent = request.displayName || request.username;
       const detail = document.createElement('small');
-      detail.textContent = `@${request.username} wants to be friends`;
+      detail.textContent = `${request.tag || `@${request.username}`} wants to be friends`;
       copy.append(name, detail);
       const accept = document.createElement('span');
       accept.className = 'friend-accept';
@@ -1007,7 +1072,7 @@ function renderDiscoverResults() {
     const name = document.createElement('strong');
     name.textContent = player.displayName || player.username;
     const detail = document.createElement('small');
-    detail.textContent = `@${player.username} · ${presenceLabel(player.presence)}`;
+    detail.textContent = `${player.tag || `@${player.username}`} · ${presenceLabel(player.presence)}`;
     copy.append(name, detail);
     const action = document.createElement('button');
     action.type = 'button';
@@ -1517,6 +1582,9 @@ function populateProfileForm() {
   const profile = appState.social?.profile || {};
   const me = appState.accountFeed?.me;
   $('#profileNameInput').value = me?.displayName || profile.displayName || '';
+  const [tagName = '', tagNumber = ''] = String(me?.tag || '').split('#');
+  $('#profileTagInput').value = tagName;
+  $('#profileTagNumber').textContent = tagNumber ? `#${tagNumber}` : '';
   $('#profilePresenceSelect').value = normalizePresence(profile.presence || me?.explicitPresence || 'online');
   $('#profileStatusInput').value = profile.statusMessage || '';
   $('#profileBioInput').value = me?.bio || profile.bio || '';
@@ -1539,7 +1607,8 @@ async function saveProfile() {
   try {
     await accountRequest('/api/v2/account/profile', { method: 'POST', body: {
       displayName: $('#profileNameInput').value.trim(), presence: $('#profilePresenceSelect').value,
-      statusMessage: $('#profileStatusInput').value.trim(), bio: $('#profileBioInput').value.trim()
+      statusMessage: $('#profileStatusInput').value.trim(), bio: $('#profileBioInput').value.trim(),
+      ...($('#profileTagInput').value.trim() ? { tagName: $('#profileTagInput').value.trim() } : {})
     } });
     appState.social = await invokeTauri('save_player_profile', {
       profile: {
@@ -1593,7 +1662,7 @@ async function saveSocialSettings() {
 
 function updateFriendDialogHint() {
   $('#friendHint').textContent = accountSession()
-    ? 'Search Esteria accounts by name. Requests reach the other player the next time they sign in.'
+    ? "Enter a friend's tag (Name#123456) or search by display name. Tags are shown in profiles; logins are never shared."
     : 'Sign in to your Esteria account to find players. Without an account, friends stay on this PC and are matched against the shared presence snapshot.';
 }
 
@@ -1613,7 +1682,7 @@ function closeFriendDialog() {
 async function addFriendFromDialog() {
   const name = $('#friendNameInput').value.trim();
   if (!name) {
-    showToast('Enter a player or character name.');
+    showToast("Enter a friend's tag, like Name#123456.");
     return;
   }
   try {
@@ -2868,7 +2937,8 @@ async function initializeDesktopState() {
         appState.chatThread = event.payload?.friend || '';
       }).catch((error) => console.warn('Could not listen for chat focus changes', error));
     }
-    setInterval(async () => {
+    runSocialEvents();
+    socialTick = async () => {
       await refreshGamePresence();
       if (!appState.authenticated) return;
       const previousByFriend = appState.unreadByFriend || {};
@@ -2903,7 +2973,8 @@ async function initializeDesktopState() {
         renderChatDialog();
       }
       if (appState.activeView === 'community') await refreshCommunity();
-    }, 20000);
+    };
+    setInterval(() => socialTick().catch((error) => console.warn('Social refresh failed', error)), 20000);
     await Promise.all([
       refreshGamePresence(),
       refreshRealmStatus(),

@@ -174,6 +174,8 @@ Notes:
 
 ### CDN service
 
+The source is now included in `server/`. For the local admin UI, prepared ZIP/7z initial-download sets, asset/content management and fresh installs, see [CDN administration](docs/cdn-administration.md). Start a configured CDN and its admin interface with `pwsh -File tools/Start-CDN.ps1 -CdnRoot '<your CDN root>'` after `npm ci --prefix server`.
+
 A small Node/TypeScript service (port **7384**) that serves the client, add-ons, launcher updates, news, patch notes and the Esteria social accounts. Esteria runs it from `G:\CDN` (service code in `G:\CDN\server`).
 
 Start it with the launch script in the CDN root; it derives every path from the CDN root folder:
@@ -539,6 +541,8 @@ The executable stays `esteria-launcher.exe` and the build-time overrides keep th
 ---
 
 ## Development
+
+For Linux CDN setup and experimental native launcher builds, see [Linux setup](README-LINUX.md), including the current Windows-specific limitations.
 
 Requirements: Rust (stable), Node 20+, and the Tauri 2 prerequisites for Windows (WebView2, MSVC build tools).
 

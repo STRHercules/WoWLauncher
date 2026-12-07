@@ -17,6 +17,8 @@ function chat.receive(prefix, text, channel, sender)
   id, index, count = tonumber(id), tonumber(index), tonumber(count)
   local request = id and pending[id]
   if not request or not index or not count or count < 1 or count > 128 or index < 1 or index > count or #part > 180 then return end
+  -- A realm without the bridge hands the whisper straight back: our own packet is not a reply (the request times out).
+  if request.sent and request.sent[text] then return end
   if request.count and request.count ~= count then return end
   request.count = count
   if request.parts[index] then return end
@@ -36,6 +38,8 @@ event:SetScript("OnUpdate", function(_, delta)
     local packet = table.remove(queue, 1)
     if packet and pending[packet.id] then
       pending[packet.id].started = GetTime()
+      pending[packet.id].sent = pending[packet.id].sent or {}
+      pending[packet.id].sent[packet.text] = true
       SendAddonMessage("EC1", packet.text, "WHISPER", UnitName("player"))
     end
   end

@@ -20,3 +20,13 @@ native/build/
 native/helper/bin/
 native/helper/obj/
 dist/
+
+# CDN runtime data and deployment secrets
+server/.env
+server/.env.local
+server/admin-data/
+server/bootstrap/
+server/media/
+server/client/
+server/social-data/
+server/*.tsbuildinfo

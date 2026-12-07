@@ -646,7 +646,47 @@ $('#pauseDownloadButton').addEventListener('click', async () => {
 });
 
 async function installFromClientSource() {
+  const bootstrapped = await invokeTauri('install_bootstrap', { settings: appState.settings });
+  if (bootstrapped) return;
   const source = String(appState.settings.clientSource || '').trim();
   if (!source || appState.clientInstalled) return;
   await invokeTauri('install_from_source', { settings: appState.settings });
 }
+
+$('#freshInstallButton').addEventListener('click', () => {
+  if (appState.updateRunning || appState.gameRunning || !appState.settings.gamePath) {
+    showToast('Save an installation folder and close the game or download first.');
+    return;
+  }
+  $('#freshInstallPath').textContent = appState.settings.gamePath;
+  $('#freshInstallConfirm').value = '';
+  $('#freshInstallBackdrop').hidden = false;
+  $('#freshInstallConfirm').focus();
+});
+$('#cancelFreshInstall').addEventListener('click', () => { $('#freshInstallBackdrop').hidden = true; });
+$('#freshInstallBackdrop').addEventListener('keydown', event => {
+  if (event.key === 'Escape') { $('#freshInstallBackdrop').hidden = true; event.stopPropagation(); }
+});
+$('#confirmFreshInstall').addEventListener('click', async () => {
+  if ($('#freshInstallConfirm').value !== 'WIPE') { showToast('Type WIPE to confirm.'); return; }
+  if (appState.updateRunning || appState.gameRunning) return;
+  $('#freshInstallBackdrop').hidden = true;
+  closeSettings();
+  appState.updateRunning = true;
+  updatePlayState();
+  setUpdateStatus('Removing old installation…');
+  try {
+    await invokeTauri('wipe_installation', { settings: appState.settings, confirmation: appState.settings.gamePath });
+    appState.clientInstalled = false;
+    appState.needsRepair = true;
+    appState.downloadPaused = false;
+  } catch (error) {
+    showToast(String(error), 6500);
+    appState.updateRunning = false;
+    await verifyInstallation({ silent: true });
+    updatePlayState();
+    return;
+  }
+  appState.updateRunning = false;
+  await repairInstallation();
+});

@@ -1560,7 +1560,7 @@ dependencies = [
 
 [[package]]
 name = "esteria-launcher"
-version = "0.8.6"
+version = "0.8.9"
 dependencies = [
  "base64 0.22.1",
  "fs2",

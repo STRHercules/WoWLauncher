@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Launcher administration</title>
+    <link rel="stylesheet" href="admin.css" />
+    <script src="admin.js" defer></script>
+    <script src="manager.js" defer></script>
+  </head>
+  <body>
+    <div id="login" class="login-wrap">
+      <form id="loginForm" class="login-panel">
+        <div class="brand-mark" aria-hidden="true">E</div>
+        <h1>Launcher administration</h1>
+        <p>Sign in to manage client delivery, published content and settings.</p>
+        <label for="userName">User name</label
+        ><input id="userName" required autocomplete="username" />
+        <label for="password">Password</label
+        ><input id="password" type="password" required autocomplete="current-password" />
+        <button class="primary" type="submit">Sign in</button>
+        <p id="loginError" role="alert"></p>
+        <p class="hint">Local access only. Your session stays in this tab’s memory.</p>
+      </form>
+      <form id="setupForm" class="login-panel" hidden>
+        <div class="brand-mark" aria-hidden="true">E</div>
+        <h1>Create the first owner</h1>
+        <p>No admin accounts exist yet. Enter the setup token from the CDN host (<code>admin-token.txt</code>), then choose the owner account.</p>
+        <label for="setupToken">Setup token</label
+        ><input id="setupToken" type="password" required autocomplete="off" />
+        <label for="setupName">Owner user name</label
+        ><input id="setupName" required autocomplete="username" />
+        <label for="setupPassword">Password (10+ characters)</label
+        ><input id="setupPassword" type="password" required minlength="10" autocomplete="new-password" />
+        <button class="primary" type="submit">Create owner and sign in</button>
+        <p id="setupError" role="alert"></p>
+      </form>
+    </div>
+    <div id="shell" class="shell" hidden>
+      <aside>
+        <div class="brand">
+          <span class="brand-mark">E</span>
+          <div>
+            <strong>Launcher admin</strong><span>Assets & distribution</span>
+          </div>
+        </div>
+        <nav aria-label="Administration">
+          <p class="nav-group">Content</p>
+          <button data-page="news"><span aria-hidden="true">✎</span>News</button>
+          <button data-page="patchnotes"><span aria-hidden="true">≡</span>Patch notes</button>
+          <button data-page="addons"><span aria-hidden="true">◫</span>Add-ons</button>
+          <button data-page="launcher"><span aria-hidden="true">⬆</span>Launcher releases</button>
+          <p class="nav-group">Distribution</p>
+          <button data-page="bootstrap" class="active"><span aria-hidden="true">↓</span>Initial client</button>
+          <button data-page="assets"><span aria-hidden="true">▦</span>Asset library</button>
+          <p class="nav-group">Configuration</p>
+          <button data-page="appearance"><span aria-hidden="true">◐</span>Appearance &amp; features</button>
+          <button data-page="service"><span aria-hidden="true">⚙</span>Service settings</button>
+          <button data-page="content"><span aria-hidden="true">{ }</span>Raw documents</button>
+          <p class="nav-group">Administration</p>
+          <button data-page="users"><span aria-hidden="true">☺</span>Admins &amp; account</button>
+          <button data-page="audit" data-cap="audit.read"><span aria-hidden="true">☰</span>Audit log</button>
+        </nav>
+        <div class="sidebar-bottom">
+          <span id="connection">Connected to local CDN</span
+          ><button id="signOut">Sign out</button>
+        </div>
+      </aside>
+      <div class="main-shell">
+        <header>
+          <span id="breadcrumb">Distribution / Initial client</span>
+          <div>
+            <label class="sr-only" for="channel">Channel</label
+            ><select id="channel"></select
+            ><button id="refresh" title="Refresh data">Refresh</button>
+          </div>
+        </header>
+        <main>
+          <section data-view="bootstrap">
+            <div class="page-title">
+              <div>
+                <h1>Initial client</h1>
+                <p>
+                  Deliver prepared archives to new players. Keep existing
+                  clients on hash-based updates.
+                </p>
+              </div>
+              <button id="publish" class="primary">
+                Publish selected archives
+              </button>
+            </div>
+            <div id="bootstrapSummary" class="release-summary"></div>
+            <div class="section-heading">
+              <div>
+                <h2>Prepared archives</h2>
+                <p>
+                  Select every volume of a split archive, or select several
+                  independent archives.
+                </p>
+              </div>
+              <button id="goUpload">Add archives</button>
+            </div>
+            <div class="table-tools">
+              <input
+                id="archiveSearch"
+                type="search"
+                placeholder="Find an archive…"
+                aria-label="Find an archive"
+              /><span id="selectionCount">0 selected</span
+              ><label for="parallel">Concurrent downloads</label
+              ><select id="parallel">
+                <option>1</option>
+                <option>2</option>
+                <option selected>4</option>
+                <option>6</option>
+                <option>8</option>
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th class="check">
+                      <input
+                        id="selectAll"
+                        type="checkbox"
+                        aria-label="Select all visible archives"
+                      />
+                    </th>
+                    <th>Archive / volume</th>
+                    <th>Size</th>
+                    <th>Modified</th>
+                  </tr>
+                </thead>
+                <tbody id="archives"></tbody>
+              </table>
+            </div>
+            <p class="hint">
+              7z, ZIP, .7z.001 / .zip.001 volumes, and .z01 split ZIP sets are
+              supported. Published files are copied to immutable URLs;
+              publishing needs additional disk space.
+            </p>
+            <div class="flow">
+              <div><strong>01</strong><span>Download & verify</span></div>
+              <span>→</span>
+              <div><strong>02</strong><span>Extract client</span></div>
+              <span>→</span>
+              <div><strong>03</strong><span>Apply hashed updates</span></div>
+            </div>
+          </section>
+          <section data-view="assets" hidden>
+            <div class="page-title">
+              <div>
+                <h1>Asset library</h1>
+                <p>
+                  Manage prepared archives, client files, add-ons, launcher
+                  releases and artwork.
+                </p>
+              </div>
+            </div>
+            <div class="table-tools">
+              <label for="area">Location</label
+              ><select id="area"></select
+              ><input
+                id="assetSearch"
+                type="search"
+                placeholder="Filter files…"
+                aria-label="Filter assets"
+              />
+            </div>
+            <div class="upload-panel">
+              <div>
+                <h2>Upload assets</h2>
+                <p id="assetRoot" class="path"></p>
+                <label for="uploadFolder"
+                  >Destination subfolder (optional)</label
+                ><input
+                  id="uploadFolder"
+                  placeholder="e.g. releases/november"
+                  spellcheck="false"
+                />
+              </div>
+              <div>
+                <input id="uploadFiles" type="file" multiple /><label
+                  class="checkbox"
+                  ><input id="replace" type="checkbox" />Replace files with the
+                  same name</label
+                ><button id="upload" class="primary">
+                  Upload selected files</button
+                ><progress
+                  id="uploadProgress"
+                  max="100"
+                  value="0"
+                  hidden
+                ></progress>
+                <p id="uploadStatus" role="status"></p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Asset</th>
+                    <th>Size</th>
+                    <th>Modified</th>
+                  </tr>
+                </thead>
+                <tbody id="assetRows"></tbody>
+              </table>
+            </div>
+            <p id="assetNote" class="hint"></p>
+          </section>
+          <section data-view="content" hidden>
+            <div class="page-title">
+              <div>
+                <h1>Published content</h1>
+                <p>
+                  Update launcher content without rebuilding the launcher.
+                  Previous versions are backed up.
+                </p>
+              </div>
+              <button id="saveDocument" class="primary">Save changes</button>
+            </div>
+            <div class="table-tools">
+              <label for="document">Document</label
+              ><select id="document"></select
+              ><span id="documentKind"></span
+              ><button id="formatDocument">Format JSON</button>
+            </div>
+            <p id="documentHelp" class="notice"></p>
+            <div class="editor-layout">
+              <div>
+                <label for="editor">Source</label
+                ><textarea id="editor" spellcheck="false" rows="24"></textarea>
+              </div>
+              <div class="preview">
+                <h2>Preview</h2>
+                <div id="documentPreview"></div>
+              </div>
+            </div>
+          </section>
+          <section data-view="service" hidden>
+            <div class="page-title">
+              <div>
+                <h1>Service settings</h1>
+                <p>
+                  Inspect active paths and maintain the client update manifests.
+                </p>
+              </div>
+            </div>
+            <div class="service-section">
+              <h2>Client manifests</h2>
+              <div id="channelStatus"></div>
+              <button id="rebuild">
+                Rebuild selected channel’s SHA-256 manifest
+              </button>
+              <p class="hint">
+                Run after changing expanded client assets. Initial archives
+                remain separate from the authoritative update manifest.
+              </p>
+            </div>
+            <div class="service-section">
+              <h2>Network & channels</h2>
+              <p>Saved settings apply when the CDN service is restarted.</p>
+              <form id="runtimeForm">
+                <div class="form-grid">
+                  <label
+                    >CDN port<input
+                      id="runtimePort"
+                      type="number"
+                      min="1"
+                      max="65535"
+                      placeholder="7384" /></label
+                  ><label
+                    >Realm host<input
+                      id="runtimeRealm"
+                      placeholder="127.0.0.1" /></label
+                  ><label
+                    >Realm port<input
+                      id="runtimeRealmPort"
+                      type="number"
+                      min="1"
+                      max="65535"
+                      placeholder="3724" /></label
+                  ><label
+                    >Default channel<input
+                      id="runtimeChannel"
+                      placeholder="live" /></label
+                  ><label
+                    >Available channels<input
+                      id="runtimeChannels"
+                      placeholder="live,ptr"
+                  /></label>
+                </div>
+                <button type="submit">Save service settings</button>
+              </form>
+            </div>
+            <div class="service-section">
+              <h2>Storage locations</h2>
+              <dl id="paths"></dl>
+            </div>
+            <div class="service-section">
+              <h2>Launcher branding</h2>
+              <p>
+                Upload artwork in the Media location. Compiled launcher names,
+                icons and default endpoints still require a launcher build using
+                <code>tools/Set-Branding.ps1</code>. Upload signed installers
+                under Launcher releases, then publish their updater metadata
+                from Published content.
+              </p>
+            </div>
+          </section>
+          <section data-view="news" hidden>
+            <div class="page-title"><div><h1>News</h1><p>Write, schedule and organize launcher news. Every save keeps a restorable version.</p></div><div id="newsActions" class="title-actions"></div></div>
+            <div id="newsRoot" class="manager-root"></div>
+          </section>
+          <section data-view="patchnotes" hidden>
+            <div class="page-title"><div><h1>Patch notes</h1><p>Add and edit releases. The launcher shows changes the next time Patch Notes opens.</p></div><div id="patchnotesActions" class="title-actions"></div></div>
+            <div id="patchnotesRoot" class="manager-root"></div>
+          </section>
+          <section data-view="addons" hidden>
+            <div class="page-title"><div><h1>Add-ons</h1><p>Upload an add-on zip, check its contents, and publish it to the launcher catalog.</p></div><div id="addonsActions" class="title-actions"></div></div>
+            <div id="addonsRoot" class="manager-root"></div>
+          </section>
+          <section data-view="launcher" hidden>
+            <div class="page-title"><div><h1>Launcher releases</h1><p>Upload signed installers, release them to players, or roll back to an earlier version.</p></div><div id="launcherActions" class="title-actions"></div></div>
+            <div id="launcherRoot" class="manager-root"></div>
+          </section>
+          <section data-view="appearance" hidden>
+            <div class="page-title"><div><h1>Appearance &amp; features</h1><p>Branding, announcements, social features and limits. Changes apply without a restart.</p></div><div id="appearanceActions" class="title-actions"></div></div>
+            <div id="appearanceRoot" class="manager-root"></div>
+          </section>
+          <section data-view="users" hidden>
+            <div class="page-title"><div><h1>Admins &amp; account</h1><p>Manage who can sign in and what they can change.</p></div><div id="usersActions" class="title-actions"></div></div>
+            <div id="usersRoot" class="manager-root"></div>
+          </section>
+          <section data-view="audit" hidden>
+            <div class="page-title"><div><h1>Audit log</h1><p>Every sign-in and change, with who made it.</p></div><div id="auditActions" class="title-actions"></div></div>
+            <div id="auditRoot" class="manager-root"></div>
+          </section>
+          <div id="job" class="job" hidden role="status">
+            <div><strong id="jobTitle"></strong><span id="jobText"></span></div>
+            <progress id="jobProgress" value="0" max="1"></progress>
+          </div>
+        </main>
+        <div id="toast" class="toast" hidden role="status"></div>
+      </div>
+    </div>
+    <dialog id="confirmation">
+      <form method="dialog">
+        <h2 id="confirmTitle"></h2>
+        <p id="confirmText"></p>
+        <div class="dialog-actions">
+          <button value="cancel">Cancel</button
+          ><button class="primary" value="confirm">Confirm</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>
