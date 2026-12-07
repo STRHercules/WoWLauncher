@@ -22,8 +22,8 @@ const BATTLEFORGE_LINKS = [
     blurb: 'Find matches, talk strategy and hear about new releases first.' },
   { name: 'Releases', mark: '⇩', color: '#d5a75f', cta: 'Open releases', url: 'https://github.com/STRHercules/Battleforge-Issues/releases',
     blurb: 'Every Battleforge version, with its full notes and checksums.' },
-  { name: 'Report a bug', mark: '!', color: '#e0594f', cta: 'Open a report', url: 'https://github.com/STRHercules/Battleforge-Issues/issues/new?template=bug_report.yml',
-    blurb: 'Found a problem? Tell us what happened and which version you play.' }
+  { name: 'Issues', mark: '!', color: '#e0594f', cta: 'Open issues', url: 'https://github.com/STRHercules/Battleforge-Issues/issues',
+    blurb: 'Report a bug or suggest a feature, and see what others have found.' }
 ];
 
 function renderCommunityLinks() {
