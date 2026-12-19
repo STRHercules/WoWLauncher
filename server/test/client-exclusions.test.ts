@@ -41,10 +41,20 @@ test('both manifests exclude runtime files and blocked dotfiles at every depth',
 	}
 });
 
-test('both manifests include every Retail file while keeping other runtime files excluded', async () => {
+test('both manifests include every Retail file but only the decoded table caches under Data/Retail/Cache', async () => {
 	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cdn-retail-'));
-	const retail = [
+	const tables = 'Data/Retail/Cache/Retail/wow-0123/decoded/2/tables/id-1.bin';
+	const foreverTables = 'Data/Retail/Cache/ForeverDecoded/wowf-0123/2/tables/id-2.bin';
+	const cacheOnly = [
 		'Data/Retail/Cache/Forever/data.bin',
+		'Data/Retail/Cache/Retail/wow-0123/versions',
+		'Data/Retail/Cache/Retail/wow-0123/data/00/encoded',
+		'Data/Retail/Cache/Retail/wow-0123/decoded/2/strict/id-3.bin',
+		'Data/Retail/Cache/ForeverDecoded/wow_classic_beta-0123/2/tables/id-4.bin'
+	];
+	const retail = [
+		tables,
+		foreverTables,
 		'Data/Retail/Logs/download.log',
 		'Data/Retail/Errors/state.txt',
 		'Data/Retail/Packs/example/manifest.json',
@@ -54,7 +64,7 @@ test('both manifests include every Retail file while keeping other runtime files
 		'Data/Retail/download.torrent'
 	];
 	try {
-		for (const file of ['Wow.exe', 'Data/RetailOther/Cache/private.bin', 'Logs/private.log', ...retail]) {
+		for (const file of ['Wow.exe', 'Data/RetailOther/Cache/private.bin', 'Logs/private.log', ...retail, ...cacheOnly]) {
 			await fs.outputFile(path.join(root, file), 'fixture');
 		}
 		const expected = [...retail, 'Wow.exe'].sort();
@@ -67,7 +77,8 @@ test('both manifests include every Retail file while keeping other runtime files
 			return child.type === 'file' ? [relative] : walk(child, relative);
 		});
 		assert.deepEqual(walk(legacy.root).sort(), expected);
-		assert.equal(isExcludedClientPath('data\\RETAIL\\Cache\\data.bin'), false);
+		assert.equal(isExcludedClientPath('data\\RETAIL\\Cache\\data.bin'), true);
+		assert.equal(isExcludedClientPath(tables.replace(/\//g, '\\').toUpperCase()), false);
 		assert.equal(isExcludedClientPath('Data/Retail/../../Logs/private.log'), true);
 	} finally {
 		await fs.remove(root);
