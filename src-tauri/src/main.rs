@@ -1680,6 +1680,8 @@ async fn install_addon_package(
             .map_err(|error| format!("Could not inspect addon archive: {error}"))?
             .len();
         if actual != expected_size {
+            // Kept, it would be resumed past its end next time and fail with HTTP 416 for good.
+            let _ = tokio::fs::remove_file(&archive_path).await;
             return Err(format!(
                 "Addon package size mismatch for {}. Expected {expected_size}, got {actual}.",
                 addon.name
@@ -1688,6 +1690,7 @@ async fn install_addon_package(
     }
     let actual_hash = sha256_file(&archive_path).await?;
     if !actual_hash.eq_ignore_ascii_case(&addon.sha256) {
+        let _ = tokio::fs::remove_file(&archive_path).await;
         return Err(format!("Addon package failed SHA-256 verification: {}", addon.name));
     }
 
