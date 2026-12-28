@@ -928,6 +928,42 @@ function renderAccountPanel() {
   syncAccountGate();
 }
 
+// The account name (never the password) is filled in again whenever the launcher has to ask for a sign-in.
+const LAST_ACCOUNT_KEY = 'esteriaLastAccount';
+$('#accountUsernameInput').value = localStorage.getItem(LAST_ACCOUNT_KEY) || '';
+
+// Picks the saved sign-in back up. While the servers cannot be reached (a realm restart) it keeps trying, so nobody
+// has to type a password for a sign-in that is still good.
+async function restoreSession() {
+  if (appState.authenticated || !accountSession() || !gameSession()?.unified) return;
+  if (appState.accountBusy) {
+    setTimeout(restoreSession, 10000);
+    return;
+  }
+  try {
+    const [profile, game] = await Promise.all([accountRequest('/api/v2/account/me'), gameRequest('me')]);
+    if (appState.authenticated || appState.accountBusy) return;
+    appState.authenticated = Boolean(profile.account?.gameAccount && profile.account.gameAccount.toUpperCase() === game.username?.toUpperCase());
+    appState.accountFeed = { me: profile.account, friends: [], incoming: [], outgoing: [] };
+  } catch (error) {
+    if (appState.authenticated || appState.accountBusy) return;
+    const refused = error.status === 401 || !gameSession();
+    $('#authError').textContent = refused ? 'Your sign-in ended. Enter your password to continue.'
+      : 'The server is not answering yet. You will be signed in as soon as it does.';
+    $('#authError').hidden = false;
+    if (!refused) setTimeout(restoreSession, 10000);
+    return;
+  }
+  $('#authError').hidden = true;
+  await refreshAccountFeed({ publish: false });
+  appState.unreadByFriend = Object.fromEntries(
+    (appState.accountFeed?.friends || []).map((friend) => [friend.username.toLowerCase(), Number(friend.unread) || 0])
+  );
+  appState.unreadTotal = Number(appState.accountFeed?.unread) || 0;
+  renderSocialPanel();
+  renderAccountPanel();
+}
+
 let authRegister = false;
 function setAuthMode(register) {
   if (appState.accountBusy) return;
@@ -987,6 +1023,7 @@ async function signInAccount() {
     appState.accountFeed = { me: account, friends: [], incoming: [], outgoing: [] };
     appState.accountThreads = {};
     appState.authenticated = true;
+    localStorage.setItem(LAST_ACCOUNT_KEY, username);
     for (const id of ['#accountPasswordInput', '#accountConfirmInput', '#legacyPasswordInput']) $(id).value = '';
     renderAccountPanel();
     renderSocialPanel();
@@ -3014,22 +3051,7 @@ async function initializeDesktopState() {
     updatePlayState();
     await loadSocialState();
     renderAccountPanel();
-    if (accountSession() && gameSession()?.unified) {
-      try {
-        const [profile, game] = await Promise.all([accountRequest('/api/v2/account/me'), gameRequest('me')]);
-        appState.authenticated = Boolean(profile.account?.gameAccount && profile.account.gameAccount.toUpperCase() === game.username?.toUpperCase());
-        appState.accountFeed = { me: profile.account, friends: [], incoming: [], outgoing: [] };
-      } catch (error) {
-        $('#authError').textContent = error.message || 'Sign in again to continue.';
-        $('#authError').hidden = false;
-      }
-      await refreshAccountFeed({ publish: false });
-      appState.unreadByFriend = Object.fromEntries(
-        (appState.accountFeed?.friends || []).map((friend) => [friend.username.toLowerCase(), Number(friend.unread) || 0])
-      );
-      appState.unreadTotal = Number(appState.accountFeed?.unread) || 0;
-      renderSocialPanel();
-    }
+    await restoreSession();
     renderAccountPanel();
     if (window.__TAURI__?.event?.listen) {
       window.__TAURI__.event.listen('chat-thread', (event) => {
